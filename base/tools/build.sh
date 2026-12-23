@@ -113,7 +113,14 @@ cd "$WORK"
 export EDITION VERSION EDITION_LABEL="labshield-$EDITION"
 export DEBIAN_FRONTEND=noninteractive
 sh auto/config
-lb build 2>&1 | tee "$OUT/build-$EDITION.log"
+# keep the whole log in a file, and print the tail if it fails so the CI step
+# shows the real reason instead of a bare exit code
+if ! lb build > "$OUT/build-$EDITION.log" 2>&1; then
+	echo "== lb build failed; last 80 lines of $OUT/build-$EDITION.log"
+	tail -80 "$OUT/build-$EDITION.log"
+	exit 5
+fi
+tail -5 "$OUT/build-$EDITION.log"
 
 ISO=$(ls -1 "$WORK"/*.iso 2>/dev/null | head -1)
 if [ -z "$ISO" ]; then
