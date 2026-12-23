@@ -83,7 +83,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             live-build debootstrap squashfs-tools xorriso \
             isolinux syslinux-common syslinux-efi grub-efi-amd64-bin grub-pc-bin \
-            mtools dosfstools qemu-system-x86 ovmf python3-yaml
+            mtools dosfstools qemu-system-x86 ovmf python3-yaml \
+            debian-archive-keyring
 
       - name: verify package names against the Debian archive
         run: |
