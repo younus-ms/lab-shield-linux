@@ -1,0 +1,7 @@
+# Debian security updates for bookworm.
+#
+# live-build derives the security suite as "<codename>/updates", which does not
+# exist for bookworm (the suite is "bookworm-security"). Its automatic security
+# handling is therefore turned off in auto/config (--security false) and the
+# repository is declared here instead, with the suite Debian actually publishes.
+deb http://security.debian.org/debian-security bookworm-security main
