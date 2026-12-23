@@ -103,16 +103,26 @@ jobs:
       - name: boot the ISO and check it
         run: |
           set -x
+          # the build step ran as root, so dist/ may be root-owned
+          sudo chown -R "$(id -u):$(id -g)" dist || true
           ls -l dist/*.iso || true
           ISO="$(ls dist/lab-shield-${{ matrix.edition }}-*-amd64.iso 2>/dev/null | head -1)"
           echo "iso=$ISO"
           test -n "$ISO"
+          LOG="$RUNNER_TEMP/boot-${{ matrix.edition }}.log"
+          set +e
           ./base/tools/acceptance-qemu.sh \
             --iso "$ISO" \
             --edition ${{ matrix.edition }} \
-            --log dist/boot-${{ matrix.edition }}.log \
+            --log "$LOG" \
             --report dist/acceptance-${{ matrix.edition }}.json \
             --memory 2048 --timeout 1800
+          rc=$?
+          set -e
+          cp -f "$LOG" dist/boot-${{ matrix.edition }}.log 2>/dev/null || true
+          cp -f "$LOG.json" dist/boot-${{ matrix.edition }}.json 2>/dev/null || true
+          echo "acceptance exit code: $rc"
+          exit $rc
 
       - name: upload ISO and logs
         if: always()
