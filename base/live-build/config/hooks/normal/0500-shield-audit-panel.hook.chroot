@@ -1,0 +1,47 @@
+#!/bin/sh
+# «درع»: the Arabic admin panel and the audit export tool.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+EDITION=$(cat /etc/labshield/edition 2>/dev/null || echo lab)
+[ "$EDITION" = "shield" ] || { echo "skip: not the shield edition"; exit 0; }
+
+chmod +x /usr/lib/shield/shield_admin.py /usr/lib/shield/audit_export.py
+mkdir -p /var/lib/shield/exports
+chmod 0750 /var/lib/shield /var/lib/shield/exports
+
+install -m 0644 /usr/lib/shield/units/shield-admin.service /etc/systemd/system/
+install -m 0644 /usr/lib/shield/units/shield-audit-export.service /etc/systemd/system/
+install -m 0644 /usr/lib/shield/units/shield-audit-export.timer /etc/systemd/system/
+systemctl enable shield-admin.service || true
+systemctl enable shield-audit-export.timer || true
+
+cat > /usr/local/bin/shield-checks <<'WRAP'
+#!/bin/sh
+# Print the device-control checks as a table (add --json for machines).
+exec /usr/bin/python3 /usr/lib/shield/checks.py "$@"
+WRAP
+chmod 0755 /usr/local/bin/shield-checks
+
+cat > /usr/local/bin/shield-export <<'WRAP'
+#!/bin/sh
+# Export the audit log as a verifiable bundle and print where it went.
+exec /usr/bin/python3 /usr/lib/shield/audit_export.py export --out /var/lib/shield/exports "$@"
+WRAP
+chmod 0755 /usr/local/bin/shield-export
+
+cat > /usr/local/bin/shield-verify <<'WRAP'
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/shield/audit_export.py verify "$@"
+WRAP
+chmod 0755 /usr/local/bin/shield-verify
+
+cat > /etc/labshield/admin-panel.txt <<'TEXT'
+لوحة درع تعمل على المنفذ 8100 من نفس الجهاز فقط:
+    http://127.0.0.1:8100
+كلمة المرور تُولَّد عند أول تشغيل وتُطبع في سجل الخدمة:
+    journalctl -u shield-admin.service | head
+لتغييرها:
+    systemctl stop shield-admin
+    python3 /usr/lib/shield/shield_admin.py --data /var/lib/shield --set-password 'كلمة-جديدة'
+    systemctl start shield-admin
+TEXT

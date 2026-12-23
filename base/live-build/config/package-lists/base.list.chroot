@@ -1,0 +1,33 @@
+# Shared base for both editions (Debian 12 "bookworm").
+# Keep this list small: every package here is on the 2 GB machines too.
+systemd-sysv
+live-boot
+live-config
+live-config-systemd
+locales
+console-setup
+keyboard-configuration
+tzdata
+apt
+sudo
+ca-certificates
+curl
+wget
+rsync
+less
+nano
+htop
+bash-completion
+man-db
+usbutils
+pciutils
+python3
+python3-venv
+dbus
+xdg-utils
+network-manager
+wpasupplicant
+firmware-linux-free
+openssh-client
+parted
+zram-tools

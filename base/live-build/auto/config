@@ -1,0 +1,40 @@
+#!/bin/sh
+# Shared live-build configuration for both editions.
+#
+# This file is the single place where the ISO's shape is decided. The edition
+# only changes package lists, hooks, branding and a few defaults; everything
+# here is common to «معمل» and «درع» on purpose, so a fix lands in both.
+#
+# Called by base/tools/build.sh, which sets EDITION, VERSION and EDITION_LABEL.
+
+set -e
+
+: "${EDITION:=lab}"
+: "${VERSION:=0.1.0}"
+: "${EDITION_LABEL:=labshield}"
+
+lb config noauto \
+	--mode debian \
+	--distribution "${LB_DISTRIBUTION:-bookworm}" \
+	--archive-areas "main non-free-firmware" \
+	--architectures amd64 \
+	--linux-flavours amd64 \
+	--binary-images iso-hybrid \
+	--debian-installer none \
+	--bootloaders "syslinux,grub-efi" \
+	--memtest none \
+	--apt-recommends false \
+	--apt-indices false \
+	--iso-application "Lab and Shield Linux ${EDITION} ${VERSION}" \
+	--iso-volume "$(echo "$EDITION_LABEL" | tr '[:lower:]' '[:upper:]')" \
+	--iso-publisher "lab-shield-linux ${VERSION}" \
+	--bootappend-live "boot=live components quiet username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}" \
+	--bootappend-live-failsafe "boot=live components memtest noapic noapm nodma nomce nolapic nomodeset nosmp nosplash vga=normal" \
+	--chroot-filesystem squashfs \
+	--compression xz \
+	--initramfs live-boot \
+	--firmware-binary false \
+	--firmware-chroot false \
+	--cache true \
+	--cache-stages "bootstrap rootfs" \
+	"$@"

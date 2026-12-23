@@ -1,0 +1,4 @@
+# The graphical installer (Calamares) plus the live-session helpers.
+calamares
+calamares-settings-debian
+squashfs-tools

@@ -1,0 +1,22 @@
+---
+componentName: labshield
+strings:
+  productName: درع
+  shortProductName: درع
+  version: 0.1.0
+  shortVersion: 0.1
+  versionedName: درع 0.1
+  shortVersionedName: درع 0.1
+  bootloaderEntryName: درع
+  productUrl: ""
+  supportUrl: ""
+  releaseNotesUrl: ""
+images:
+  productLogo: logo.png
+  productIcon: logo.png
+  productWelcome: welcome.png
+slideshow: show.qml
+style:
+  sidebarBackground: "#123f6b"
+  sidebarText: "#ffffff"
+  sidebarTextSelect: "#cfe0f2"

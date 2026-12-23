@@ -1,0 +1,131 @@
+#!/bin/sh
+# «معمل» edition: lab management server + offline mirror plumbing.
+# Runs only in the lab build (the edition marker file decides).
+set -e
+export DEBIAN_FRONTEND=noninteractive
+EDITION=$(cat /etc/labshield/edition 2>/dev/null || echo lab)
+[ "$EDITION" = "lab" ] || { echo "skip: not the lab edition"; exit 0; }
+
+echo "== labhub user and directories"
+if ! id labhub >/dev/null 2>&1; then
+	useradd --system --home /var/lib/labhub --shell /usr/sbin/nologin --comment "labhub service" labhub
+fi
+mkdir -p /var/lib/labhub /srv/labhub/content /srv/lab-mirror /etc/labhub
+chown -R labhub:labhub /var/lib/labhub
+chmod 0750 /var/lib/labhub
+
+echo "== agent configuration template"
+cat > /etc/labhub/agent.json <<'AGENT'
+{
+ "server": "http://10.0.0.5:8099",
+ "lab_key": "CHANGE-ME-BEFORE-DEPLOYING",
+ "room": "",
+ "interval": 15
+}
+AGENT
+chmod 0640 /etc/labhub/agent.json
+
+echo "== systemd units"
+install -m 0644 /usr/lib/labhub/units/labhub-server.service /etc/systemd/system/
+install -m 0644 /usr/lib/labhub/units/labhub-agent.service /etc/systemd/system/
+install -m 0644 /usr/lib/labhub/units/lab-mirror-refresh.service /etc/systemd/system/
+install -m 0644 /usr/lib/labhub/units/lab-mirror-refresh.timer /etc/systemd/system/
+systemctl enable labhub-server.service || true
+systemctl enable lab-mirror-refresh.timer || true
+# The agent is installed but not enabled: a teacher machine should not enrol
+# itself into a lab server by accident. Enrol with: labhub-enrol <server> <key>
+systemctl disable labhub-agent.service >/dev/null 2>&1 || true
+
+echo "== enrolment helper"
+cat > /usr/local/bin/labhub-enrol <<'ENROL'
+#!/bin/sh
+# Enrol this machine into a lab server:  labhub-enrol http://10.0.0.5:8099 LABKEY [room]
+set -e
+[ $# -ge 2 ] || { echo "usage: labhub-enrol <server-url> <lab-key> [room]" >&2; exit 2; }
+python3 - "$1" "$2" "${3:-}" <<'PY'
+import json, sys
+server, key, room = sys.argv[1], sys.argv[2], sys.argv[3]
+path = "/etc/labhub/agent.json"
+with open(path) as handle:
+    config = json.load(handle)
+config.update({"server": server, "lab_key": key, "room": room})
+with open(path, "w") as handle:
+    json.dump(config, handle, ensure_ascii=False, indent=1)
+print("wrote", path)
+PY
+systemctl enable labhub-agent.service
+systemctl restart labhub-agent.service || true
+echo "enrolled in $1"
+ENROL
+chmod 0755 /usr/local/bin/labhub-enrol
+
+echo "== labhub status helper"
+cat > /usr/local/bin/labhub-status <<'STATUS'
+#!/bin/sh
+systemctl is-active labhub-server.service || true
+systemctl is-active labhub-agent.service || true
+echo "panel: http://$(hostname -I 2>/dev/null | awk '{print $1}'):8099/"
+STATUS
+chmod 0755 /usr/local/bin/labhub-status
+
+echo "== nginx: serve the offline mirror and course content on the LAN"
+cat > /etc/nginx/sites-available/lab <<'NGINX'
+server {
+	listen 80 default_server;
+	listen [::]:80 default_server;
+	root /srv/labhub/content;
+	autoindex on;
+	autoindex_exact_size off;
+	charset utf-8;
+
+	location /mirror/ {
+		alias /srv/lab-mirror/;
+		autoindex on;
+	}
+	location /content/ {
+		alias /srv/labhub/content/;
+		autoindex on;
+	}
+}
+NGINX
+ln -sf /etc/nginx/sites-available/lab /etc/nginx/sites-enabled/lab
+rm -f /etc/nginx/sites-enabled/default
+nginx -t >/dev/null 2>&1 || echo "WARNING: nginx config test failed" >&2
+
+echo "== local apt source pointing at the mirror"
+cat > /etc/apt/sources.list.d/lab-mirror.list <<'MIRROR'
+# Offline mirror served from this machine or the lab server.
+# The mirror is unsigned by design (built by mirror-build.py), hence trusted=yes:
+# it is a local copy of Debian, and the lab has no network to check signatures
+# against. If the lab server has internet, remove trusted=yes and sign instead.
+deb [trusted=yes] file:/srv/lab-mirror lab main
+MIRROR
+
+echo "== mirror refresh timer (runs mirror-build.py from the shipped copy)"
+cat > /usr/local/bin/lab-mirror-refresh <<'REFRESH'
+#!/bin/sh
+# Refresh the offline mirror from a Debian mirror if the network is reachable.
+set -e
+if ! getent hosts deb.debian.org >/dev/null 2>&1; then
+	echo "no network: keeping the existing mirror"
+	exit 0
+fi
+python3 /usr/lib/labhub/mirror-build.py --suite bookworm --out /srv/lab-mirror \
+	--packages-file /usr/share/labshield/mirror-packages.txt
+REFRESH
+chmod 0755 /usr/local/bin/lab-mirror-refresh
+
+echo "== dnsmasq (installed but not enabled: DHCP/PXE needs the lab's own plan)"
+cat > /etc/dnsmasq.d/lab.conf <<'DNSMASQ'
+# Enable only after deciding the lab's addressing plan; two DHCP servers on one
+# network break it. Then: systemctl enable --now dnsmasq
+# interface=eth0
+# dhcp-range=10.0.0.100,10.0.0.200,12h
+DNSMASQ
+systemctl disable dnsmasq >/dev/null 2>&1 || true
+
+echo "== curriculum placeholder"
+cat > /srv/labhub/content/README.txt <<'CURRICULUM'
+ضع هنا ملفات المقررات والتمارين. تُقدَّم للطلاب عبر http://<عنوان-الجهاز>/content/
+Put course files here. They are served to students at http://<machine-ip>/content/
+CURRICULUM

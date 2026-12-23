@@ -1,0 +1,44 @@
+#!/bin/sh
+# Arabic-first defaults, applied inside the image at build time.
+# If a font or locale is missing this hook says so in the build log instead of
+# producing an image that looks Arabic in the config and Latin on screen.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+echo "== locale"
+locale-gen
+update-locale LANG=ar_EG.UTF-8 LANGUAGE="ar_EG:ar:en"
+
+echo "== fonts"
+fc-cache -f >/dev/null 2>&1 || true
+if fc-match "Noto Naskh Arabic" | grep -qi "naskh"; then
+	echo "ok: Noto Naskh Arabic resolves"
+else
+	echo "WARNING: Noto Naskh Arabic does not resolve; Arabic text may fall back" >&2
+fi
+
+echo "== input method environment"
+cat > /etc/environment <<'ENV'
+GTK_IM_MODULE=ibus
+QT_IM_MODULE=ibus
+XMODIFIERS=@im=ibus
+ENV
+
+echo "== console and X keyboard"
+setupcon >/dev/null 2>&1 || true
+
+echo "== shell helpers"
+cat > /etc/profile.d/labshield.sh <<'PROFILE'
+# Arabic date and prayer times available in every shell.
+if command -v arabic-tools >/dev/null 2>&1; then
+	export ARABIC_TOOLS_AVAILABLE=1
+fi
+PROFILE
+chmod 0644 /etc/profile.d/labshield.sh
+
+echo "== hijri table present"
+if [ -s /usr/lib/arabic-tools/hijri_table.json ]; then
+	echo "ok: hijri month table shipped ($(python3 -c 'import json;print(len(json.load(open("/usr/lib/arabic-tools/hijri_table.json"))["months"]))' 2>/dev/null || echo '?') months)"
+else
+	echo "WARNING: no hijri_table.json; dates will use the arithmetic calendar" >&2
+fi

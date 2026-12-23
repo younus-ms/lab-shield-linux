@@ -1,0 +1,3 @@
+#!/bin/sh
+# Thin wrapper so the tool is on PATH for every user.
+exec /usr/bin/python3 /usr/lib/arabic-tools/cli.py "$@"

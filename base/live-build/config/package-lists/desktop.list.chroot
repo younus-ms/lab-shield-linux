@@ -1,0 +1,10 @@
+# Light desktop: XFCE is the smallest full desktop that still feels normal
+# on 2 GB of RAM. No GNOME, no KDE.
+xfce4
+xfce4-terminal
+thunar
+lightdm
+lightdm-gtk-greeter
+mousepad
+xfce4-power-manager
+xfce4-screenshooter

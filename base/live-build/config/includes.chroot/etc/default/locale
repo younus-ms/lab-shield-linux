@@ -1,0 +1,4 @@
+# Arabic first, English always available. A user can switch per session with
+# LANG=en_US.UTF-8; the default stays Arabic on purpose.
+LANG=ar_EG.UTF-8
+LANGUAGE=ar_EG:ar:en

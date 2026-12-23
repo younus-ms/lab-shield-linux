@@ -1,0 +1,19 @@
+#!/bin/sh
+# Trim the image without breaking it, and record what it is.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get clean
+rm -rf /var/lib/apt/lists/*
+find /var/log -type f -name "*.log" -exec truncate -s 0 {} \; 2>/dev/null || true
+rm -f /root/.bash_history
+: > /etc/machine-id
+
+mkdir -p /etc/labshield
+cat > /etc/labshield/version <<EOF
+edition=$(cat /etc/labshield/edition 2>/dev/null || echo unknown)
+version=$(cat /etc/labshield/version-number 2>/dev/null || echo unknown)
+base=debian-bookworm
+built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF
+chmod 0644 /etc/labshield/version

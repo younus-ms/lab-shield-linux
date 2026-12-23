@@ -1,0 +1,154 @@
+#!/bin/bash
+# Build an ISO for one edition.
+#
+# Everything it needs is in this repository: the shared base in
+# base/live-build/, the edition overlay in editions/<edition>/live-build/, and
+# the Python apps in apps/. It runs live-build in a scratch directory, so the
+# repository itself stays clean.
+#
+#   sudo base/tools/build.sh --edition lab --out dist
+#   sudo base/tools/build.sh --edition shield --out dist --acceptance
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+EDITION=""
+OUT="$REPO/dist"
+ACCEPTANCE=0
+SKIP_VERIFY=0
+MEMORY=2048
+VERSION="$(cat "$REPO/VERSION")"
+
+usage() {
+	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+	echo "options: --edition lab|shield  --out DIR  --acceptance  --skip-verify  --memory MB"
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--edition) EDITION="$2"; shift 2 ;;
+		--out) OUT="$2"; shift 2 ;;
+		--acceptance) ACCEPTANCE=1; shift ;;
+		--skip-verify) SKIP_VERIFY=1; shift ;;
+		--memory) MEMORY="$2"; shift 2 ;;
+		-h|--help) usage; exit 0 ;;
+		*) echo "unknown option: $1" >&2; usage; exit 2 ;;
+	esac
+done
+
+case "$EDITION" in
+	lab|shield) ;;
+	*) echo "--edition must be lab or shield" >&2; exit 2 ;;
+esac
+
+if [ "$(id -u)" -ne 0 ]; then
+	echo "this needs root: live-build creates a chroot and loop devices" >&2
+	echo "run it as: sudo $0 --edition $EDITION" >&2
+	exit 3
+fi
+
+for tool in lb debootstrap xorriso mksquashfs; do
+	command -v "$tool" >/dev/null 2>&1 || {
+		echo "missing build tool: $tool" >&2
+		echo "install with: apt-get install live-build debootstrap squashfs-tools xorriso" >&2
+		exit 4
+	}
+done
+
+echo "== edition $EDITION, version $VERSION"
+WORK="$REPO/build/$EDITION"
+# keep live-build's package cache between runs: it is the slowest part
+if [ -d "$WORK/cache" ]; then
+	mkdir -p "$REPO/build/.cache-$EDITION"
+	rm -rf "$REPO/build/.cache-$EDITION"
+	mv "$WORK/cache" "$REPO/build/.cache-$EDITION"
+fi
+rm -rf "$WORK"
+mkdir -p "$WORK" "$OUT"
+if [ -d "$REPO/build/.cache-$EDITION" ]; then
+	mv "$REPO/build/.cache-$EDITION" "$WORK/cache"
+fi
+
+echo "== assemble the tree (shared base, then the edition overlay)"
+cp -a "$REPO/base/live-build/." "$WORK/"
+cp -a "$REPO/editions/$EDITION/live-build/." "$WORK/"
+
+echo "== installer configuration into the image"
+mkdir -p "$WORK/config/includes.chroot/etc/calamares"
+cp -a "$WORK/calamares/." "$WORK/config/includes.chroot/etc/calamares/"
+
+echo "== applications into the image"
+APPS="$WORK/config/includes.chroot/usr/lib"
+mkdir -p "$APPS/arabic-tools" "$APPS/labhub" "$APPS/shield"
+cp "$REPO/apps/arabic_tools/"*.py "$REPO/apps/arabic_tools/hijri_table.json" "$APPS/arabic-tools/"
+if [ "$EDITION" = "lab" ]; then
+	cp "$REPO/apps/labhub/"*.py "$APPS/labhub/"
+	mkdir -p "$APPS/labhub/ui" "$APPS/labhub/units"
+	cp "$REPO/apps/labhub/ui/"* "$APPS/labhub/ui/"
+	cp "$REPO/apps/labhub/units/"* "$APPS/labhub/units/"
+	cp "$REPO/base/tools/mirror-build.py" "$APPS/labhub/mirror-build.py"
+	mkdir -p "$WORK/config/includes.chroot/usr/share/labshield"
+	cat "$WORK/config/package-lists/"*.list.chroot | grep -v '^#' | awk 'NF{print $1}' | sort -u \
+		> "$WORK/config/includes.chroot/usr/share/labshield/mirror-packages.txt"
+fi
+if [ "$EDITION" = "shield" ]; then
+	cp "$REPO/apps/shield_admin/checks.py" "$REPO/apps/shield_admin/shield_admin.py" "$APPS/shield/"
+	mkdir -p "$APPS/shield/ui" "$APPS/shield/units"
+	cp "$REPO/apps/shield_admin/ui/"* "$APPS/shield/ui/"
+	cp "$REPO/apps/shield_admin/units/"* "$APPS/shield/units/"
+	cp "$REPO/apps/audit_export/audit_export.py" "$APPS/shield/"
+fi
+
+if [ "$SKIP_VERIFY" -eq 0 ]; then
+	echo "== verify every package name against the live Debian archive"
+	python3 "$REPO/base/tools/verify-packages.py" --suite bookworm \
+		$(for f in "$WORK/config/package-lists/"*.list.chroot; do echo --list "$f"; done)
+fi
+
+echo "== live-build"
+cd "$WORK"
+export EDITION VERSION EDITION_LABEL="labshield-$EDITION"
+export DEBIAN_FRONTEND=noninteractive
+sh auto/config
+lb build 2>&1 | tee "$OUT/build-$EDITION.log"
+
+ISO=$(ls -1 "$WORK"/*.iso 2>/dev/null | head -1)
+if [ -z "$ISO" ]; then
+	echo "build finished without an ISO; see $OUT/build-$EDITION.log" >&2
+	exit 5
+fi
+
+STAMP=$(date -u +%Y%m%d)
+TARGET="$OUT/lab-shield-$EDITION-$VERSION-$STAMP-amd64.iso"
+cp "$ISO" "$TARGET"
+(cd "$OUT" && sha256sum "$(basename "$TARGET")" > "$(basename "$TARGET").sha256")
+
+echo "== structural checks on the ISO"
+xorriso -indev "$TARGET" -report_el_torito plain -find / -name "filesystem.squashfs" -exec lsdl 2>/dev/null \
+	| tee "$OUT/structure-$EDITION.txt" || true
+if ! grep -qi "El Torito" "$OUT/structure-$EDITION.txt"; then
+	echo "WARNING: no El Torito boot record found in the ISO" >&2
+fi
+
+python3 - "$TARGET" "$EDITION" "$VERSION" "$OUT" <<'INFO'
+import hashlib, json, os, sys
+iso, edition, version, out = sys.argv[1:5]
+digest = hashlib.sha256()
+with open(iso, "rb") as handle:
+    for chunk in iter(lambda: handle.read(1 << 20), b""):
+        digest.update(chunk)
+info = {"edition": edition, "version": version, "iso": os.path.basename(iso),
+        "size_bytes": os.path.getsize(iso), "sha256": digest.hexdigest(),
+        "base": "debian-bookworm"}
+path = os.path.join(out, "build-info-%s.json" % edition)
+with open(path, "w") as handle:
+    json.dump(info, handle, indent=1)
+print(json.dumps(info, indent=1))
+INFO
+
+if [ "$ACCEPTANCE" -eq 1 ]; then
+	echo "== boot test"
+	"$REPO/base/tools/acceptance-qemu.sh" --iso "$TARGET" --edition "$EDITION" \
+		--log "$OUT/boot-$EDITION.log" --memory "$MEMORY" --report "$OUT/acceptance-$EDITION.json"
+fi
+
+echo "== done: $TARGET"

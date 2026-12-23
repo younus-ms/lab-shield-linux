@@ -1,0 +1,22 @@
+---
+componentName: labshield
+strings:
+  productName: معمل
+  shortProductName: معمل
+  version: 0.1.0
+  shortVersion: 0.1
+  versionedName: معمل 0.1
+  shortVersionedName: معمل 0.1
+  bootloaderEntryName: معمل
+  productUrl: ""
+  supportUrl: ""
+  releaseNotesUrl: ""
+images:
+  productLogo: logo.png
+  productIcon: logo.png
+  productWelcome: welcome.png
+slideshow: show.qml
+style:
+  sidebarBackground: "#0f6b4f"
+  sidebarText: "#ffffff"
+  sidebarTextSelect: "#d7efe6"

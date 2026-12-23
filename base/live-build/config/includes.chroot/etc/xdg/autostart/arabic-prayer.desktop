@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=مواعيد الصلاة
+Name[en]=Prayer times
+Comment=تنبيه بمواعيد الصلاة محلياً دون إنترنت
+Exec=/usr/lib/arabic-tools/prayer_notify.py
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;GNOME;

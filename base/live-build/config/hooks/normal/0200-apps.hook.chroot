@@ -1,0 +1,32 @@
+#!/bin/sh
+# Install the Python applications and prove they run inside the image.
+# A syntax error or a missing module fails the build here, not on a teacher's
+# machine next week.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+echo "== arabic-tools"
+chmod +x /usr/lib/arabic-tools/cli.py /usr/lib/arabic-tools/prayer_notify.py
+python3 -m py_compile /usr/lib/arabic-tools/*.py
+python3 /usr/lib/arabic-tools/cli.py hijri >/dev/null
+python3 /usr/lib/arabic-tools/cli.py prayer --city cairo --json >/dev/null
+echo "ok: arabic-tools runs in the image"
+
+EDITION=$(cat /etc/labshield/edition 2>/dev/null || echo lab)
+
+if [ "$EDITION" = "lab" ]; then
+	echo "== labhub"
+	chmod +x /usr/lib/labhub/labhub_server.py /usr/lib/labhub/labhub_agent.py
+	python3 -m py_compile /usr/lib/labhub/*.py
+	python3 /usr/lib/labhub/labhub_server.py --help >/dev/null
+	echo "ok: labhub runs in the image"
+fi
+
+if [ "$EDITION" = "shield" ]; then
+	echo "== shield admin and audit export"
+	chmod +x /usr/lib/shield/*.py
+	python3 -m py_compile /usr/lib/shield/*.py
+	python3 /usr/lib/shield/checks.py --root / >/dev/null
+	python3 /usr/lib/shield/audit_export.py --help >/dev/null
+	echo "ok: shield tools run in the image"
+fi

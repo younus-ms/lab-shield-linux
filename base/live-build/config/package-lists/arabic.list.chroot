@@ -1,0 +1,12 @@
+# Arabic-first defaults: fonts, input methods, and the Debian Arabic task.
+task-arabic-desktop
+fonts-noto-core
+fonts-noto-ui-core
+fonts-dejavu-core
+fonts-liberation
+fonts-hosny-amiri
+fonts-noto-color-emoji
+ibus
+ibus-m17n
+# Naskh Arabic ships inside fonts-noto-core on bookworm; the build hook checks
+# that fc-match resolves it instead of trusting this comment.

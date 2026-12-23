@@ -1,0 +1,11 @@
+#!/bin/sh
+cat <<'TEXT'
+lab-shield-linux — مساعدة سريعة / quick help
+--------------------------------------------
+arabic-tools hijri              التاريخ الهجري اليوم
+arabic-tools prayer --city cairo مواعيد الصلاة
+labhub-status                   حالة خدمة إدارة المعمل (نسخة معمل)
+shield-checks                   فحص ضوابط الجهاز (نسخة درع)
+shield-export                   تصدير سجلات التدقيق (نسخة درع)
+apt-get install <package>       من المرآة المحلية دون إنترنت
+TEXT
