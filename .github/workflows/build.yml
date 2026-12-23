@@ -102,8 +102,13 @@ jobs:
 
       - name: boot the ISO and check it
         run: |
+          set -x
+          ls -l dist/*.iso || true
+          ISO="$(ls dist/lab-shield-${{ matrix.edition }}-*-amd64.iso 2>/dev/null | head -1)"
+          echo "iso=$ISO"
+          test -n "$ISO"
           ./base/tools/acceptance-qemu.sh \
-            --iso dist/lab-shield-${{ matrix.edition }}-*-amd64.iso \
+            --iso "$ISO" \
             --edition ${{ matrix.edition }} \
             --log dist/boot-${{ matrix.edition }}.log \
             --report dist/acceptance-${{ matrix.edition }}.json \
@@ -132,7 +137,13 @@ jobs:
           {
             echo "## ${{ matrix.edition }}"
             echo ""
-            [ -f dist/acceptance-${{ matrix.edition }}.json ] && cat dist/acceptance-${{ matrix.edition }}.json
+            if [ -f dist/acceptance-${{ matrix.edition }}.json ]; then
+              cat dist/acceptance-${{ matrix.edition }}.json
+            else
+              echo "no acceptance report"
+            fi
             echo ""
-            [ -f dist/build-info-${{ matrix.edition }}.json ] && cat dist/build-info-${{ matrix.edition }}.json
+            if [ -f dist/build-info-${{ matrix.edition }}.json ]; then
+              cat dist/build-info-${{ matrix.edition }}.json
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
