@@ -128,7 +128,13 @@ if ! lb build > "$OUT/build-$EDITION.log" 2>&1; then
 		"$OUT/build-$EDITION.log" | grep -v "policy-rc.d denied" | tail -12 || true
 	echo "== resources"
 	df -h / | tail -1
-	exit 5
+	# a late cosmetic step (isohybrid, md5) can fail after the ISO exists:
+	# keep the image rather than throwing away a good build
+	if ls "$WORK"/*.iso >/dev/null 2>&1; then
+		echo "WARNING: lb build failed but an ISO exists; continuing with it"
+	else
+		exit 5
+	fi
 fi
 tail -5 "$OUT/build-$EDITION.log"
 
