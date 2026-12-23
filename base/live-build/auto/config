@@ -23,7 +23,7 @@ lb config noauto \
 	--security false \
 	--architectures amd64 \
 	--linux-flavours amd64 \
-	--binary-images iso-hybrid \
+	--binary-images iso \
 	--debian-installer false \
 	--bootloader "syslinux,grub-efi" \
 	--memtest none \
