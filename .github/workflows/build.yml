@@ -49,24 +49,16 @@ jobs:
       - name: yaml syntax
         run: |
           python3 -m pip install --quiet pyyaml
-          python3 - <<'PY'
-          import glob, yaml
-          for path in glob.glob('base/**/*.conf', recursive=True) + glob.glob('base/**/*.desc', recursive=True) + ['base/live-build/calamares/settings.conf', '.github/workflows/build.yml']:
-              with open(path, encoding='utf-8') as handle:
-                  list(yaml.safe_load_all(handle))
-          print('yaml ok')
-          PY
+          python3 tests/check_yaml.py
 
   build:
     needs: lint
-    if: |
-      matrix.edition == 'lab' ||
-      github.event.inputs.edition == 'shield' ||
-      github.event.inputs.edition == 'both'
     strategy:
       fail-fast: false
+      # "lab" is the default so a push spends the fewest minutes; choosing
+      # "both" in the manual dispatch builds the two editions side by side.
       matrix:
-        edition: [lab, shield]
+        edition: ${{ fromJSON(github.event.inputs.edition == 'both' && '["lab","shield"]' || (github.event.inputs.edition == 'shield' && '["shield"]' || '["lab"]')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
