@@ -120,12 +120,12 @@ free -m | head -2
 # keep the whole log in a file, and print the tail plus the resource state if it
 # fails, so the CI step shows the real reason instead of a bare exit code
 if ! lb build > "$OUT/build-$EDITION.log" 2>&1; then
-	echo "== BUILD FAILED: digest"
-	# a short digest first: the CI log view truncates long output
+	# print the last lines first: the CI log view only shows the top of a step
+	echo "== BUILD FAILED: last 14 lines"
+	tail -14 "$OUT/build-$EDITION.log"
+	echo "== BUILD FAILED: error digest"
 	grep -nE "^(E|W): |^E: |dpkg: error|^Error|Error:|Traceback|hook|FAILED|No space left" \
-		"$OUT/build-$EDITION.log" | grep -v "policy-rc.d denied" | tail -18 || true
-	echo "== BUILD FAILED: last 18 lines"
-	tail -18 "$OUT/build-$EDITION.log"
+		"$OUT/build-$EDITION.log" | grep -v "policy-rc.d denied" | tail -12 || true
 	echo "== resources"
 	df -h / | tail -1
 	exit 5
