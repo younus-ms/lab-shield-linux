@@ -32,7 +32,7 @@ lb config noauto \
 	--iso-application "Lab and Shield Linux ${EDITION} ${VERSION}" \
 	--iso-volume "$(echo "$EDITION_LABEL" | tr '[:lower:]' '[:upper:]')" \
 	--iso-publisher "lab-shield-linux ${VERSION}" \
-	--bootappend-live "boot=live components quiet username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}" \
+	--bootappend-live "boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}" \
 	--chroot-filesystem squashfs \
 	--compression xz \
 	--initramfs live-boot \
