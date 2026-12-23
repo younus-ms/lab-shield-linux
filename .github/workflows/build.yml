@@ -86,6 +86,12 @@ jobs:
             mtools dosfstools qemu-system-x86 ovmf python3-yaml \
             debian-archive-keyring
 
+      - name: check the ISO tools are present
+        run: |
+          for t in lb debootstrap xorriso mksquashfs isohybrid qemu-system-x86_64; do
+            printf "%-20s %s\n" "$t" "$(command -v "$t" || echo MISSING)"
+          done
+
       - name: verify package names against the Debian archive
         run: |
           python3 base/tools/verify-packages.py --suite bookworm \
