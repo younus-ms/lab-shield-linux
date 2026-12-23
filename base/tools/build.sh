@@ -113,11 +113,18 @@ cd "$WORK"
 export EDITION VERSION EDITION_LABEL="labshield-$EDITION"
 export DEBIAN_FRONTEND=noninteractive
 sh auto/config
-# keep the whole log in a file, and print the tail if it fails so the CI step
-# shows the real reason instead of a bare exit code
+echo "== resources before the build"
+df -h / /tmp | tail -2
+free -m | head -2
+
+# keep the whole log in a file, and print the tail plus the resource state if it
+# fails, so the CI step shows the real reason instead of a bare exit code
 if ! lb build > "$OUT/build-$EDITION.log" 2>&1; then
-	echo "== lb build failed; last 80 lines of $OUT/build-$EDITION.log"
-	tail -80 "$OUT/build-$EDITION.log"
+	echo "== lb build failed; last 200 lines of $OUT/build-$EDITION.log"
+	tail -200 "$OUT/build-$EDITION.log"
+	echo "== resources after the failure"
+	df -h / /tmp | tail -2
+	free -m | head -2
 	exit 5
 fi
 tail -5 "$OUT/build-$EDITION.log"
