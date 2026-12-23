@@ -155,6 +155,20 @@ fi
 STAMP=$(date -u +%Y%m%d)
 TARGET="$OUT/lab-shield-$EDITION-$VERSION-$STAMP-amd64.iso"
 cp "$ISO" "$TARGET"
+
+# Make the image bootable from a USB stick as well as from a CD or a VM.
+# live-build's own hybrid step calls isohybrid from inside its binary stage,
+# which fails on this runner ("isohybrid: not found"), so the plain ISO is
+# built first and hybridised here, on the host, where the tool is present.
+if command -v isohybrid >/dev/null 2>&1; then
+	if isohybrid "$TARGET" >/dev/null 2>&1; then
+		echo "ok: ISO is hybrid (USB bootable)"
+	else
+		echo "WARNING: isohybrid failed; the ISO still boots from CD/VM but not USB" >&2
+	fi
+else
+	echo "WARNING: isohybrid not available; ISO is not USB bootable" >&2
+fi
 (cd "$OUT" && sha256sum "$(basename "$TARGET")" > "$(basename "$TARGET").sha256")
 
 echo "== structural checks on the ISO"
