@@ -1,0 +1,55 @@
+{
+ "source": "https://api.aladhan.com/v1/timings (method=5 Egyptian General Authority of Survey)",
+ "fetched_at": "2026-12-23T11:15:30Z",
+ "note": "reference values recorded from the API; the offline calculator must match within 2 minutes",
+ "cases": [
+  {
+   "date": "2026-12-23",
+   "lat": 30.0444,
+   "lng": 31.2357,
+   "tz_offset": 2.0,
+   "tz": "Africa/Cairo",
+   "method": "Egypt",
+   "expected": {
+    "fajr": "05:15",
+    "sunrise": "06:48",
+    "dhuhr": "11:54",
+    "asr": "14:42",
+    "maghrib": "17:00",
+    "isha": "18:23"
+   }
+  },
+  {
+   "date": "2026-06-21",
+   "lat": 30.0444,
+   "lng": 31.2357,
+   "tz_offset": 3.0,
+   "tz": "Africa/Cairo",
+   "method": "Egypt",
+   "expected": {
+    "fajr": "04:08",
+    "sunrise": "05:54",
+    "dhuhr": "12:57",
+    "asr": "16:32",
+    "maghrib": "19:59",
+    "isha": "21:33"
+   }
+  },
+  {
+   "date": "2026-03-15",
+   "lat": 30.0444,
+   "lng": 31.2357,
+   "tz_offset": 2.0,
+   "tz": "Africa/Cairo",
+   "method": "Egypt",
+   "expected": {
+    "fajr": "04:39",
+    "sunrise": "06:06",
+    "dhuhr": "12:04",
+    "asr": "15:28",
+    "maghrib": "18:03",
+    "isha": "19:20"
+   }
+  }
+ ]
+}
