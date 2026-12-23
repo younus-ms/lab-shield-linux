@@ -1,0 +1,139 @@
+name: build-iso
+
+# Builds an ISO on a runner that has root, then boots it in QEMU and checks what
+# the image reports about itself. Artifacts are the ISO, the build log, the boot
+# log and the acceptance JSON. Nothing binary is committed to the repository.
+#
+# Cost note: a private repo spends Actions minutes per run. The default dispatch
+# builds «معمل» only; choose "both" when «درع» changed too.
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "lab, shield, or both"
+        required: true
+        default: "lab"
+        type: choice
+        options: [lab, shield, both]
+  push:
+    branches: [main]
+    paths:
+      - "base/**"
+      - "editions/**"
+      - "apps/**"
+      - "VERSION"
+      - ".github/workflows/build.yml"
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: python syntax
+        run: python3 -m compileall -q apps base/tools tests
+      - name: shell syntax
+        run: |
+          set -e
+          find base editions tests -type f \( -name '*.sh' -o -name '*.hook.chroot' \
+            -o -name '*.hook.live' -o -path '*/auto/config' \) -print0 |
+            while IFS= read -r -d '' f; do bash -n "$f" && echo "ok $f"; done
+      - name: yaml syntax
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import glob, yaml
+          for path in glob.glob('base/**/*.conf', recursive=True) + glob.glob('base/**/*.desc', recursive=True) + ['base/live-build/calamares/settings.conf', '.github/workflows/build.yml']:
+              with open(path, encoding='utf-8') as handle:
+                  list(yaml.safe_load_all(handle))
+          print('yaml ok')
+          PY
+
+  build:
+    needs: lint
+    if: |
+      matrix.edition == 'lab' ||
+      github.event.inputs.edition == 'shield' ||
+      github.event.inputs.edition == 'both'
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [lab, shield]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: cache live-build packages
+        uses: actions/cache@v4
+        with:
+          path: build/${{ matrix.edition }}/cache
+          key: lb-${{ matrix.edition }}-${{ hashFiles('base/live-build/config/package-lists/*.list.chroot', 'editions/*/live-build/config/package-lists/*.list.chroot') }}
+          restore-keys: |
+            lb-${{ matrix.edition }}-
+
+      - name: install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build debootstrap squashfs-tools xorriso \
+            isolinux syslinux-common syslinux-efi grub-efi-amd64-bin grub-pc-bin \
+            mtools dosfstools qemu-system-x86 ovmf python3-yaml
+
+      - name: verify package names against the Debian archive
+        run: |
+          python3 base/tools/verify-packages.py --suite bookworm \
+            $(for f in base/live-build/config/package-lists/*.list.chroot editions/${{ matrix.edition }}/live-build/config/package-lists/*.list.chroot; do echo --list "$f"; done)
+
+      - name: build ISO
+        run: sudo -E ./base/tools/build.sh --edition ${{ matrix.edition }} --out dist
+
+      - name: boot the ISO and check it
+        run: |
+          ./base/tools/acceptance-qemu.sh \
+            --iso dist/lab-shield-${{ matrix.edition }}-*-amd64.iso \
+            --edition ${{ matrix.edition }} \
+            --log dist/boot-${{ matrix.edition }}.log \
+            --report dist/acceptance-${{ matrix.edition }}.json \
+            --memory 2048 --timeout 1800
+
+      - name: upload ISO and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-shield-${{ matrix.edition }}
+          path: |
+            dist/lab-shield-${{ matrix.edition }}-*.iso
+            dist/lab-shield-${{ matrix.edition }}-*.iso.sha256
+            dist/build-${{ matrix.edition }}.log
+            dist/boot-${{ matrix.edition }}.log
+            dist/boot-${{ matrix.edition }}.json
+            dist/acceptance-${{ matrix.edition }}.json
+            dist/build-info-${{ matrix.edition }}.json
+            dist/structure-${{ matrix.edition }}.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: job summary
+        if: always()
+        run: |
+          {
+            echo "## ${{ matrix.edition }}"
+            echo ""
+            [ -f dist/acceptance-${{ matrix.edition }}.json ] && cat dist/acceptance-${{ matrix.edition }}.json
+            echo ""
+            [ -f dist/build-info-${{ matrix.edition }}.json ] && cat dist/build-info-${{ matrix.edition }}.json
+          } >> "$GITHUB_STEP_SUMMARY"
