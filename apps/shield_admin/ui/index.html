@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دِرْع — لوحة إدارة الجهاز</title>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#15202b;--muted:#5c6a78;--line:#dde3e9;
+    --accent:#123f6b;--ok:#177245;--warn:#9a5b12;--fail:#a3242a;--unk:#5b6672}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Naskh Arabic","Noto Sans Arabic","Cairo","Segoe UI",system-ui,sans-serif;
+    font-size:15px;line-height:1.65}
+  header{background:var(--accent);color:#fff;padding:16px 22px;display:flex;
+    align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px}
+  header .sub{opacity:.85;font-size:13px}
+  header .spacer{flex:1}
+  header .chip{background:rgba(255,255,255,.14);border-radius:999px;padding:3px 11px;font-size:12.5px}
+  main{max-width:1120px;margin:0 auto;padding:20px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin-bottom:16px}
+  section h2{margin:0 0 12px;font-size:16px;color:var(--accent)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:4px}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fbfcfd}
+  .kpi b{display:block;font-size:24px}
+  .kpi.ok b{color:var(--ok)} .kpi.warn b{color:var(--warn)}
+  .kpi.fail b{color:var(--fail)} .kpi.unk b{color:var(--unk)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:13px;font-weight:600}
+  .badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .badge.pass{background:#e3f2e9;color:var(--ok)}
+  .badge.warn{background:#fbf0dd;color:var(--warn)}
+  .badge.fail{background:#fbe6e6;color:var(--fail)}
+  .badge.unknown{background:#eceff2;color:var(--unk)}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;
+    padding:6px 12px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#0e3358;color:#fff}
+  input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;min-width:220px}
+  pre{background:#0f1720;color:#e6edf3;padding:12px;border-radius:10px;overflow:auto;
+    direction:ltr;text-align:left;font-size:12px;max-height:260px}
+  .note{background:#fbf7e8;border:1px solid #e8dcb5;border-radius:10px;padding:10px 12px;
+    font-size:13px;color:#5c4d1f;margin-top:12px}
+  .muted{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .foot{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>دِرْع</h1>
+  <span class="sub">لوحة إدارة الجهاز — ضوابط جهاز تدعم عمل المنشأة على حماية البيانات</span>
+  <span class="spacer"></span>
+  <span class="chip" id="sys">…</span>
+</header>
+<main>
+  <section>
+    <h2>حالة الضوابط</h2>
+    <div class="kpis">
+      <div class="kpi ok"><b id="k-pass">0</b><span class="muted">مطبّق</span></div>
+      <div class="kpi warn"><b id="k-warn">0</b><span class="muted">تحتاج مراجعة</span></div>
+      <div class="kpi fail"><b id="k-fail">0</b><span class="muted">غير مطبّق</span></div>
+      <div class="kpi unk"><b id="k-unknown">0</b><span class="muted">غير معروف</span></div>
+    </div>
+    <table style="margin-top:12px">
+      <thead><tr><th>الضابط</th><th>الحالة</th><th>ما وجده الفحص</th></tr></thead>
+      <tbody id="checks"><tr><td colspan="3" class="muted">جارٍ الفحص…</td></tr></tbody>
+    </table>
+    <div class="note">
+      هذه الضوابط أدوات على الجهاز (تشفير، تدقيق، إزالة القياس عن بعد، حسابات محلية).
+      وجودها لا يعني أن المنشأة ممتثلة لقانون حماية البيانات الشخصية 151 لسنة 2020،
+      ولا يُعد شهادة. التزامات المنشأة نفسها مذكورة في الملحق العربي.
+    </div>
+  </section>
+
+  <section>
+    <h2>تصدير سجلات التدقيق</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="primary" onclick="doExport()">تصدير حزمة جديدة</button>
+      <span class="muted" id="export-note"></span>
+    </div>
+    <table>
+      <thead><tr><th>الحزمة</th><th>الحجم</th><th>التاريخ</th><th>التحقق</th></tr></thead>
+      <tbody id="exports"><tr><td colspan="4" class="muted">لا حزم بعد</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>آخر أحداث التدقيق</h2>
+    <pre id="audit">…</pre>
+  </section>
+
+  <section>
+    <h2>إعدادات اللوحة</h2>
+    <div class="row">
+      <input id="org" placeholder="اسم المنشأة">
+      <input id="note" placeholder="ملاحظة إدارية">
+      <button onclick="saveSettings()">حفظ</button>
+    </div>
+  </section>
+
+  <div class="foot">دِرْع — نسخة 0.1.0 · كل إجراء في هذه اللوحة يُسجَّل</div>
+</main>
+<script>
+const LABEL = {pass:'مطبّق', warn:'تحتاج مراجعة', fail:'غير مطبّق', unknown:'غير معروف'};
+async function api(path, options){
+  const res = await fetch(path, Object.assign({credentials:'same-origin'}, options||{}));
+  if(!res.ok) throw new Error(res.status);
+  return res.json();
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function refresh(){
+  const s = await api('/api/state');
+  document.getElementById('k-pass').textContent = s.summary.pass||0;
+  document.getElementById('k-warn').textContent = s.summary.warn||0;
+  document.getElementById('k-fail').textContent = s.summary.fail||0;
+  document.getElementById('k-unknown').textContent = s.summary.unknown||0;
+  document.getElementById('sys').textContent = (s.system.hostname||'') + ' · ' + (s.system.os||'');
+  document.getElementById('checks').innerHTML = s.checks.map(c => `
+    <tr>
+      <td>${esc(c.title_ar)}<div class="muted">${esc(c.title_en)}</div></td>
+      <td><span class="badge ${c.status}">${LABEL[c.status]||c.status}</span></td>
+      <td dir="auto">${esc(c.detail)}</td>
+    </tr>`).join('');
+  document.getElementById('exports').innerHTML = s.exports.map(e => `
+    <tr>
+      <td dir="ltr" style="text-align:left">${esc(e.name)}</td>
+      <td>${(e.size/1024).toFixed(1)} KB</td><td>${esc(e.mtime)}</td>
+      <td><button onclick="verify('${esc(e.name)}')">تحقق</button>
+          <a href="/api/download/${encodeURIComponent(e.name)}"><button>تنزيل</button></a></td>
+    </tr>`).join('') || '<tr><td colspan="4" class="muted">لا حزم بعد</td></tr>';
+  document.getElementById('org').value = s.settings.organisation || '';
+  document.getElementById('note').value = s.settings.admin_note || '';
+  const audit = await api('/api/audit?limit=25');
+  document.getElementById('audit').textContent = audit.lines.length ? audit.lines.join('\n') : 'لا سجلات في هذا المسار';
+}
+async function doExport(){
+  const note = document.getElementById('export-note');
+  note.textContent = '…';
+  try{
+    const r = await api('/api/export', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+    note.textContent = 'تم التصدير: ' + r.name + ' (' + r.records + ' سجل)';
+    refresh();
+  }catch(e){ note.textContent = 'فشل التصدير: ' + e.message; }
+}
+async function verify(name){
+  const r = await api('/api/verify', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name})});
+  alert(r.ok ? 'الحزمة سليمة: البصمات مطابقة' : 'مشكلة في الحزمة: ' + JSON.stringify(r.problems||r.error));
+}
+async function saveSettings(){
+  await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({organisation: document.getElementById('org').value,
+                          admin_note: document.getElementById('note').value})});
+  refresh();
+}
+refresh();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>

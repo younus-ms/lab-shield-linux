@@ -1,0 +1,6 @@
+[Unit]
+Description=Export audit logs as a verifiable bundle
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/shield/audit_export.py export --out /var/lib/shield/exports

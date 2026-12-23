@@ -1,0 +1,16 @@
+[Unit]
+Description=Shield admin panel (local only)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /usr/lib/shield/shield_admin.py --listen 127.0.0.1 --port 8100 --data /var/lib/shield --root /
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

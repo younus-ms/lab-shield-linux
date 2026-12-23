@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مِعْمَل — إدارة المعمل</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#16202b; --muted:#5d6b7a;
+    --line:#dfe4ea; --accent:#0f6b4f; --accent-2:#0b5c7a; --warn:#a3541c;
+    --ok:#177245; --off:#98a2ad;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Naskh Arabic","Noto Sans Arabic","Cairo","Segoe UI",system-ui,sans-serif;
+    font-size:15px;line-height:1.65}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 22px;
+    display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header .sub{color:var(--muted);font-size:13px}
+  .pill{background:#eef2f5;border:1px solid var(--line);border-radius:999px;
+    padding:3px 11px;font-size:13px;color:var(--muted)}
+  main{max-width:1180px;margin:0 auto;padding:20px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin-bottom:16px}
+  section h2{margin:0 0 12px;font-size:16px;color:var(--accent-2)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--off);margin-inline-end:6px}
+  .dot.on{background:var(--ok)}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;
+    padding:5px 11px;cursor:pointer;color:var(--ink)}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#0c5740;color:#fff}
+  button.danger{border-color:#d9b3a6;color:var(--warn)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .muted{color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .kpi{background:#fbfcfd;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .kpi b{display:block;font-size:22px;color:var(--accent)}
+  pre{background:#0f1720;color:#e6edf3;padding:12px;border-radius:10px;overflow:auto;
+    direction:ltr;text-align:left;font-size:12.5px;max-height:280px}
+  .tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#eef2f5;color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;padding:10px 4px 30px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>مِعْمَل</h1>
+  <span class="sub">إدارة معمل الحاسوب من جهاز واحد</span>
+  <span class="pill" id="stats">…</span>
+  <span class="pill" id="version">labhub</span>
+</header>
+<main>
+  <section>
+    <h2>الأجهزة</h2>
+    <div class="grid" style="margin-bottom:12px">
+      <div class="kpi"><b id="k-machines">0</b><span class="muted">أجهزة مسجّلة</span></div>
+      <div class="kpi"><b id="k-online">0</b><span class="muted">متصلة الآن</span></div>
+      <div class="kpi"><b id="k-commands">0</b><span class="muted">أوامر مرسلة</span></div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <select id="target">
+        <option value="all">كل الأجهزة</option>
+      </select>
+      <select id="kind"></select>
+      <button class="primary" onclick="sendCommand()">تنفيذ</button>
+      <span class="muted" id="send-note"></span>
+    </div>
+    <table>
+      <thead><tr>
+        <th>الجهاز</th><th>القاعة</th><th>الحالة</th><th>الذاكرة</th>
+        <th>مساحة حرة</th><th>المستخدم</th><th>آخر ظهور</th><th>أوامر</th>
+      </tr></thead>
+      <tbody id="machines"><tr><td colspan="8" class="muted">جارٍ التحميل…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>سجل الأوامر</h2>
+    <table>
+      <thead><tr><th>#</th><th>الهدف</th><th>الأمر</th><th>الوقت</th><th>الحالة</th><th>النتائج</th></tr></thead>
+      <tbody id="commands"><tr><td colspan="6" class="muted">لا أوامر بعد</td></tr></tbody>
+    </table>
+    <pre id="output" style="display:none"></pre>
+  </section>
+
+  <section>
+    <h2>المحتوى التعليمي والمرآة</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="content-name" placeholder="اسم المقرر أو الحزمة" style="min-width:240px">
+      <input id="content-path" placeholder="/srv/labhub/content/…" style="min-width:300px" dir="ltr">
+      <button onclick="addContent()">إضافة</button>
+    </div>
+    <table>
+      <thead><tr><th>الاسم</th><th>المسار</th><th>الحجم</th><th>البصمة</th></tr></thead>
+      <tbody id="contents"><tr><td colspan="4" class="muted">لا محتوى مسجّل</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>حسابات الطلاب</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="prov-user" placeholder="اسم المستخدم" dir="ltr">
+      <input id="prov-name" placeholder="الاسم الكامل">
+      <button onclick="addProvision()">تجهيز الحساب</button>
+      <span class="muted">تُنشأ الحسابات على الأجهزة عند تنفيذ أمر التجهيز.</span>
+    </div>
+    <table>
+      <thead><tr><th>المستخدم</th><th>الاسم</th><th>المجموعة</th><th>الوقت</th></tr></thead>
+      <tbody id="provisions"><tr><td colspan="4" class="muted">لا حسابات</td></tr></tbody>
+    </table>
+  </section>
+
+  <div class="foot">مِعْمَل — نسخة داخلية 0.1.0 · كل عملية تُسجَّل في سجل التدقيق</div>
+</main>
+<script>
+async function api(path, options){
+  const res = await fetch(path, Object.assign({credentials:'same-origin'}, options||{}));
+  if(!res.ok) throw new Error(res.status + ' ' + res.statusText);
+  return res.json();
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function ago(ts){
+  if(!ts) return '—';
+  const t = Date.parse(ts.replace(' ','T'));
+  if(isNaN(t)) return esc(ts);
+  const d = Math.round((Date.now()-t)/1000);
+  if(d < 90) return 'الآن';
+  if(d < 3600) return Math.round(d/60)+' دقيقة';
+  if(d < 86400) return Math.round(d/3600)+' ساعة';
+  return Math.round(d/86400)+' يوم';
+}
+function online(m){
+  const t = Date.parse((m.last_seen||'').replace(' ','T'));
+  return !isNaN(t) && (Date.now()-t) < 120000;
+}
+async function refresh(){
+  const s = await api('/api/admin/state');
+  document.getElementById('k-machines').textContent = s.stats.machines;
+  document.getElementById('k-online').textContent = s.stats.online;
+  document.getElementById('k-commands').textContent = s.commands.length;
+  document.getElementById('stats').textContent = s.stats.online + ' / ' + s.stats.machines + ' متصل';
+  const target = document.getElementById('target');
+  const current = target.value;
+  target.innerHTML = '<option value="all">كل الأجهزة</option>';
+  const rooms = new Set();
+  s.machines.forEach(m => { if(m.room) rooms.add(m.room); });
+  rooms.forEach(r => { const o = document.createElement('option'); o.value='room:'+r; o.textContent='قاعة '+r; target.appendChild(o); });
+  s.machines.forEach(m => { const o = document.createElement('option'); o.value='id:'+m.id; o.textContent=m.hostname; target.appendChild(o); });
+  target.value = current || 'all';
+  if(!target.value) target.value = 'all';
+
+  const kind = document.getElementById('kind');
+  if(!kind.options.length){
+    Object.entries(s.allowed).forEach(([k,label]) => {
+      const o = document.createElement('option'); o.value=k; o.textContent=label; kind.appendChild(o);
+    });
+  }
+
+  document.getElementById('machines').innerHTML = s.machines.map(m => `
+    <tr>
+      <td dir="ltr" style="text-align:left">${esc(m.hostname)}</td>
+      <td>${esc(m.room) || '<span class="muted">—</span>'}</td>
+      <td><span class="dot ${online(m)?'on':''}"></span>${online(m)?'متصل':'غير متصل'}</td>
+      <td>${m.ram_mb? (m.ram_mb/1024).toFixed(1)+' GB':'—'}</td>
+      <td>${m.disk_free_mb? (m.disk_free_mb/1024).toFixed(1)+' GB':'—'}</td>
+      <td>${esc(m.logged_user)||'—'}</td>
+      <td>${ago(m.last_seen)}</td>
+      <td><button onclick="one(${m.id})">معلومات</button></td>
+    </tr>`).join('') || '<tr><td colspan="8" class="muted">لا أجهزة بعد — شغّل الوكيل على أجهزة المعمل</td></tr>';
+
+  document.getElementById('commands').innerHTML = s.commands.map(c => `
+    <tr>
+      <td>${c.id}</td><td>${esc(c.target)}</td><td>${esc(c.kind)}</td>
+      <td>${esc(c.created_at)}</td><td><span class="tag">${esc(c.status)}</span></td>
+      <td><button onclick="showResults(${c.id})">عرض</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">لا أوامر بعد</td></tr>';
+
+  document.getElementById('contents').innerHTML = s.contents.map(c => `
+    <tr><td>${esc(c.name)}</td><td dir="ltr" style="text-align:left">${esc(c.path)}</td>
+    <td>${c.size_bytes? (c.size_bytes/1048576).toFixed(1)+' MB':'—'}</td>
+    <td dir="ltr" style="text-align:left">${esc((c.sha256||'').slice(0,16))}</td></tr>`)
+    .join('') || '<tr><td colspan="4" class="muted">لا محتوى مسجّل</td></tr>';
+
+  document.getElementById('provisions').innerHTML = s.provisions.map(p => `
+    <tr><td dir="ltr" style="text-align:left">${esc(p.username)}</td><td>${esc(p.full_name)}</td>
+    <td>${esc(p.group_name)}</td><td>${esc(p.created_at)}</td></tr>`)
+    .join('') || '<tr><td colspan="4" class="muted">لا حسابات</td></tr>';
+}
+function one(id){
+  document.getElementById('target').value = 'id:'+id;
+  document.getElementById('kind').value = 'info';
+  sendCommand();
+}
+async function sendCommand(){
+  const target = document.getElementById('target').value;
+  const kind = document.getElementById('kind').value;
+  const note = document.getElementById('send-note');
+  note.textContent = '…';
+  try{
+    await api('/api/admin/command', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({target, kind})});
+    note.textContent = 'أُرسل الأمر، بانتظار الأجهزة';
+    setTimeout(()=>{note.textContent='';}, 4000);
+    refresh();
+  }catch(e){ note.textContent = 'فشل: ' + e.message; }
+}
+async function showResults(id){
+  const box = document.getElementById('output');
+  const data = await api('/api/admin/results?command_id='+id);
+  box.style.display = 'block';
+  box.textContent = data.results.length
+    ? data.results.map(r => `# ${r.hostname} (rc=${r.rc})\n${r.output}`).join('\n\n')
+    : 'لم تصل نتائج بعد';
+}
+async function addContent(){
+  const name = document.getElementById('content-name').value.trim();
+  const path = document.getElementById('content-path').value.trim();
+  if(!name || !path) return;
+  await api('/api/admin/content', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, path})});
+  document.getElementById('content-name').value=''; document.getElementById('content-path').value='';
+  refresh();
+}
+async function addProvision(){
+  const username = document.getElementById('prov-user').value.trim();
+  const full_name = document.getElementById('prov-name').value.trim();
+  if(!username) return;
+  await api('/api/admin/provision', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username, full_name})});
+  document.getElementById('prov-user').value=''; document.getElementById('prov-name').value='';
+  refresh();
+}
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>
