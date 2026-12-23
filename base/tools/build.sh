@@ -54,6 +54,10 @@ for tool in lb debootstrap xorriso mksquashfs; do
 	}
 done
 
+# make every output path absolute: the build runs after a cd into the work tree
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+
 echo "== edition $EDITION, version $VERSION"
 WORK="$REPO/build/$EDITION"
 # keep live-build's package cache between runs: it is the slowest part
