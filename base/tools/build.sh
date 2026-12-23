@@ -113,6 +113,14 @@ cd "$WORK"
 export EDITION VERSION EDITION_LABEL="labshield-$EDITION"
 export DEBIAN_FRONTEND=noninteractive
 sh auto/config
+# live-build's hybrid step needs isohybrid (package syslinux-utils). The CI
+# image installs it, but a bare build host may not have it, so check here too.
+if ! command -v isohybrid >/dev/null 2>&1; then
+	echo "== isohybrid missing, installing syslinux-utils"
+	apt-get install -y --no-install-recommends syslinux-utils || echo "WARNING: could not install syslinux-utils" >&2
+fi
+command -v isohybrid >/dev/null 2>&1 && echo "ok: isohybrid at $(command -v isohybrid)" || echo "WARNING: isohybrid still missing"
+
 echo "== resources before the build"
 df -h / /tmp | tail -2
 free -m | head -2
