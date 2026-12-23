@@ -9,9 +9,12 @@
 #   * «معمل»: labhub is running and the offline mirror answers apt
 #   * «درع»: LUKS format/open works, auditd is active, the firewall is loaded
 #
-# It is honest about the limit: this is a live-session test. A full unattended
-# install is not automated yet (see docs/VERIFICATION.md).
-set -euo pipefail
+# It tries hardware acceleration first and falls back to emulation, because a
+# runner can expose /dev/kvm without letting a guest use it.
+#
+# Honest limit: this is a live-session test. A full unattended install is not
+# automated yet (see docs/VERIFICATION.md).
+set -uo pipefail
 
 ISO=""; EDITION=""; LOG="boot.log"; REPORT=""; MEMORY=2048; TIMEOUT=1500; CPUS=2
 while [ $# -gt 0 ]; do
@@ -25,36 +28,67 @@ while [ $# -gt 0 ]; do
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
-[ -n "$ISO" ] && [ -f "$ISO" ] || { echo "--iso is required" >&2; exit 2; }
-command -v qemu-system-x86_64 >/dev/null 2>&1 || {
-	echo "qemu-system-x86_64 is not installed; apt-get install qemu-system-x86" >&2; exit 4; }
 
-ACCEL="tcg"; [ -r /dev/kvm ] && ACCEL="kvm"
-echo "== booting $(basename "$ISO") with $MEMORY MB RAM, accel=$ACCEL"
+if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
+	echo "--iso is required and must exist (got '$ISO')" >&2
+	exit 2
+fi
+if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
+	echo "qemu-system-x86_64 is not installed; apt-get install qemu-system-x86" >&2
+	exit 4
+fi
+
+mkdir -p "$(dirname "$LOG")"
 : > "$LOG"
 
-qemu-system-x86_64 \
-	-machine q35,accel="$ACCEL" \
-	-cpu max -smp "$CPUS" -m "$MEMORY" \
-	-cdrom "$ISO" -boot d \
-	-display none -vga std \
-	-serial "file:$LOG" \
-	-netdev user,id=net0 -device e1000,netdev=net0 \
-	-no-reboot &
-QEMU_PID=$!
-cleanup() { kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true; }
-trap cleanup EXIT
+boot_with() {
+	local accel="$1"
+	echo "== booting $(basename "$ISO") with $MEMORY MB RAM, accel=$accel, timeout ${TIMEOUT}s"
+	echo "== qemu accel=$accel" >> "$LOG"
+	qemu-system-x86_64 \
+		-machine "q35,accel=$accel" \
+		-smp "$CPUS" -m "$MEMORY" \
+		-cdrom "$ISO" -boot d \
+		-display none -vga std \
+		-serial "file:$LOG" \
+		-netdev user,id=net0 -device e1000,netdev=net0 \
+		-no-reboot >> "$LOG" 2>&1 &
+	local pid=$!
+	local waited=0
+	while [ "$waited" -lt "$TIMEOUT" ]; do
+		if grep -q "LABSHIELD-SELFTEST:" "$LOG" 2>/dev/null; then
+			kill "$pid" 2>/dev/null || true
+			wait "$pid" 2>/dev/null || true
+			return 0
+		fi
+		if ! kill -0 "$pid" 2>/dev/null; then
+			echo "== qemu exited after ${waited}s (accel=$accel)"
+			return 1
+		fi
+		sleep 1
+		waited=$((waited + 1))
+	done
+	kill "$pid" 2>/dev/null || true
+	wait "$pid" 2>/dev/null || true
+	echo "== timeout after ${TIMEOUT}s (accel=$accel)"
+	return 1
+}
 
-LINE=""
-for _ in $(seq 1 "$TIMEOUT"); do
-	LINE=$(grep -m1 "LABSHIELD-SELFTEST:" "$LOG" 2>/dev/null || true)
-	[ -n "$LINE" ] && break
-	kill -0 "$QEMU_PID" 2>/dev/null || break
-	sleep 1
-done
+BOOTED=0
+if [ -r /dev/kvm ]; then
+	boot_with kvm && BOOTED=1
+	if [ "$BOOTED" -eq 0 ]; then
+		echo "== retrying without hardware acceleration"
+		boot_with tcg && BOOTED=1
+	fi
+else
+	boot_with tcg && BOOTED=1
+fi
 
+LINE=$(grep -m1 "LABSHIELD-SELFTEST:" "$LOG" 2>/dev/null || true)
 if [ -z "$LINE" ]; then
-	echo "FAIL: no self-test line after ${TIMEOUT}s; see $LOG" >&2
+	echo "FAIL: the image never reported its self-test line; see $LOG" >&2
+	tail -40 "$LOG" >&2 || true
 	exit 1
 fi
 
