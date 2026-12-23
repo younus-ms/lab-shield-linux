@@ -1,0 +1,15 @@
+# «درع»: device controls. Every one of these is checked by apps/shield_admin/checks.py.
+cryptsetup
+cryptsetup-initramfs
+auditd
+audispd-plugins
+apparmor
+apparmor-profiles
+apparmor-utils
+unattended-upgrades
+apt-listchanges
+nftables
+libpam-pwquality
+needrestart
+debsums
+chrony
