@@ -1,0 +1,30 @@
+name: import-tree
+# One-time bootstrap: unpacks the uploaded archive into a real source tree and
+# commits it area by area, then deletes the archive and this workflow.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: unpack and commit by area
+        run: |
+          set -euo pipefail
+          git config user.name "lab-shield import"
+          git config user.email "import@labshield.local"
+          unzip -q lab-shield-linux-0.1.0.zip -d /tmp/tree
+          cp -a /tmp/tree/lab-shield-linux/. .
+          git rm -q lab-shield-linux-0.1.0.zip
+          git add base && git commit -q -m "base: shared Debian 12 live-build config, hooks and Calamares installer"
+          git add editions && git commit -q -m "editions: lab and shield overlays (package lists, partition defaults, branding)"
+          git add apps && git commit -q -m "apps: arabic-tools, labhub, shield-admin, audit-export (stdlib only)"
+          git add tests && git commit -q -m "tests: 23 unit tests, labhub end-to-end, shield fixture, UI screenshots"
+          git add docs && git commit -q -m "docs: architecture, build, editions, verification ledger, Arabic appendix"
+          git add VERSION LICENSE Makefile .gitignore README.md && git commit -q -m "project files: version, licence, make targets, bilingual README"
+          git add .github/workflows/build.yml && git commit -q -m "ci: build ISO on a runner, boot it in QEMU, upload artifacts"
+          git rm -q .github/workflows/import-tree.yml
+          git commit -q -m "remove the one-time import workflow"
+          git push origin HEAD:main
