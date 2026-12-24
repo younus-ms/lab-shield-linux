@@ -121,6 +121,19 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
 		$(for f in "$WORK/config/package-lists/"*.list.chroot; do echo --list "$f"; done)
 fi
 
+echo "== make the chroot hooks visible to this build host's live-build"
+# Debian's live-build reads config/hooks/normal/*.hook.chroot. The live-build on
+# the GitHub runner is Ubuntu's 3.0~a57, which only reads config/hooks/*.chroot at
+# the top level and silently ignores normal/. Without this copy it prints "Begin
+# executing hooks..." and runs nothing, which is what every image before today
+# did: no Arabic defaults, no labhub unit, no nginx site, no Shield hardening.
+# Debian's live-build ignores top-level hooks, so nothing runs twice.
+for hook in "$WORK"/config/hooks/normal/*.hook.chroot; do
+	[ -e "$hook" ] || continue
+	cp -f "$hook" "$WORK/config/hooks/$(basename "$hook")"
+	echo "ok: $(basename "$hook") is visible to both hook layouts"
+done
+
 echo "== live-build"
 cd "$WORK"
 export EDITION VERSION EDITION_LABEL="labshield-$EDITION"
@@ -381,3 +394,4 @@ if [ "$ACCEPTANCE" -eq 1 ]; then
 fi
 
 echo "== done: $TARGET"
+
