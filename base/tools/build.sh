@@ -316,6 +316,27 @@ else
 fi
 (cd "$OUT" && sha256sum "$(basename "$TARGET")" > "$(basename "$TARGET").sha256")
 
+echo "== what is inside the image's filesystem"
+SQUASHFS=$(ls "$WORK"/binary/live/filesystem.squashfs 2>/dev/null | head -1)
+if [ -n "$SQUASHFS" ] && command -v unsquashfs >/dev/null 2>&1; then
+	unsquashfs -l "$SQUASHFS" 2>/dev/null | grep -E "labshield|/etc/rc2\.d/S99|calamares$" | head -25 \
+		| tee "$OUT/inside-$EDITION.txt"
+	MISSING=0
+	for want in /usr/local/sbin/labshield-selftest /etc/init.d/labshield-selftest \
+			/etc/rc2.d/S99labshield-selftest /etc/systemd/system/labshield-selftest.service; do
+		if grep -qx "squashfs-root$want" "$OUT/inside-$EDITION.txt" 2>/dev/null || \
+			grep -q "$want$" "$OUT/inside-$EDITION.txt" 2>/dev/null; then
+			echo "  present: $want"
+		else
+			echo "  MISSING from the image: $want" >&2
+			MISSING=1
+		fi
+	done
+	[ "$MISSING" -eq 1 ] && echo "WARNING: the self-test is not fully inside the image" >&2
+else
+	echo "WARNING: cannot list the image filesystem (unsquashfs or squashfs missing)" >&2
+fi
+
 echo "== structural checks on the ISO"
 {
 	echo "--- top of the image ---"
