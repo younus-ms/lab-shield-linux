@@ -1,6 +1,10 @@
 #!/bin/bash
 # Boot an ISO with a display attached and photograph the guest's own screen.
 #
+# A real display device is attached (VNC on the loopback interface, no window)
+# rather than "-display none": with no display at all the framebuffer came back
+# black even for the boot menu, so there was nothing to photograph.
+#
 # The point is evidence, not decoration: QEMU keeps the guest's framebuffer, so
 # a screendump shows exactly what a person sitting in front of the machine would
 # see at that moment, including a login prompt or a black screen when that is
@@ -160,7 +164,7 @@ qemu-system-x86_64 \
 	-machine "pc,accel=kvm:tcg" \
 	-smp "$CPUS" -m "$MEMORY" \
 	-cdrom "$ISO" -boot "order=d,menu=off" \
-	-display none -vga "$VGA" \
+	-vnc 127.0.0.1:9 -vga "$VGA" \
 	-serial "file:$LOG" \
 	-monitor "unix:$MON,server,nowait" \
 	-netdev user,id=net0 -device e1000,netdev=net0 \
