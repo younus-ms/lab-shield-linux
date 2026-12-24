@@ -1,0 +1,142 @@
+[
+ {
+  "frame": "lab-t120",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13865,
+  "kept": true
+ },
+ {
+  "frame": "lab-t150",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13865,
+  "kept": true
+ },
+ {
+  "frame": "lab-t180",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13990,
+  "kept": true
+ },
+ {
+  "frame": "lab-t210",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13990,
+  "kept": true
+ },
+ {
+  "frame": "lab-t240",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13972,
+  "kept": true
+ },
+ {
+  "frame": "lab-t270",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13972,
+  "kept": true
+ },
+ {
+  "frame": "lab-t90",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.1,
+  "dark_fraction": 1.0,
+  "distinct_values": 2,
+  "png_bytes": 233,
+  "kept": false
+ },
+ {
+  "frame": "shield-t120",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.0,
+  "dark_fraction": 1.0,
+  "distinct_values": 1,
+  "png_bytes": 220,
+  "kept": false
+ },
+ {
+  "frame": "shield-t150",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13962,
+  "kept": true
+ },
+ {
+  "frame": "shield-t180",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.9,
+  "dark_fraction": 0.883,
+  "distinct_values": 29,
+  "png_bytes": 13967,
+  "kept": true
+ },
+ {
+  "frame": "shield-t210",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.5,
+  "dark_fraction": 0.883,
+  "distinct_values": 35,
+  "png_bytes": 15118,
+  "kept": true
+ },
+ {
+  "frame": "shield-t240",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.5,
+  "dark_fraction": 0.883,
+  "distinct_values": 35,
+  "png_bytes": 15166,
+  "kept": true
+ },
+ {
+  "frame": "shield-t270",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 22.5,
+  "dark_fraction": 0.883,
+  "distinct_values": 35,
+  "png_bytes": 15166,
+  "kept": true
+ },
+ {
+  "frame": "shield-t90",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.1,
+  "dark_fraction": 1.0,
+  "distinct_values": 2,
+  "png_bytes": 233,
+  "kept": false
+ }
+]
