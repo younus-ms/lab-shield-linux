@@ -1,56 +1,63 @@
 #!/bin/sh
-# Boot straight to the desktop, in Arabic, with no login prompt.
+# Give the live medium a real user, and let it log in without a password.
 #
-# A live teaching machine is handed to a class and switched on. A greeter asking
-# for a password nobody was given is a wall, not a safeguard: the live session
-# has no persistence, and the installed system sets its own accounts in
-# Calamares. So the live medium autologins as the live user, and only that.
+# Two rounds of evidence from inside the guest got us here. First: "the live
+# user lab never appeared; the greeter will ask for a password". Then, after
+# waiting sixty seconds for any account with a home directory: "no live user
+# appeared in 60s". So this image was booting to a greeter with no account
+# behind it at all, which means nobody could sit down at the machine and use it.
+#
+# The user is now created at build time instead of hoped for at boot. The live
+# session has no persistence, and the installed system creates its own accounts
+# in Calamares, so this only affects the live medium.
 set -e
 
-# The live user is created at boot by live-config, so its name is not known
-# here. An earlier version of this hook assumed "lab" and the guest said so in
-# plain words: "the live user lab never appeared; the greeter will ask for a
-# password". The user is now found at boot instead of assumed.
-cat > /usr/local/sbin/labshield-autologin-fix <<'EOF'
-#!/bin/sh
-# Runs before lightdm: find the live user, let it autologin, and say which one.
-set -u
-
-live_user() {
-	getent passwd | awk -F: '$3 >= 1000 && $3 < 65000 && $6 ~ /^\/home\// {print $1}' | head -1
-}
-
-groupadd -f autologin 2>/dev/null || true
-waited=0
-user=""
-while [ "$waited" -lt 60 ]; do
-	user="$(live_user)"
-	[ -n "$user" ] && break
-	sleep 1
-	waited=$((waited + 1))
-done
-
-if [ -z "$user" ]; then
-	echo "labshield: no live user appeared in 60s; the greeter will ask for a password" >&2
-	exit 0
+if ! getent passwd lab >/dev/null 2>&1; then
+	useradd --create-home --shell /bin/bash --comment "live session" lab
 fi
+# No password is set on purpose: the account exists to be logged into by
+# autologin, and a password nobody chose is worse than none on a live medium.
+passwd -d lab >/dev/null 2>&1 || true
 
-usermod -aG autologin "$user" 2>/dev/null || true
+groupadd -f autologin
+usermod -aG autologin lab 2>/dev/null || true
+usermod -aG sudo lab 2>/dev/null || true
+
+# The live session is expected to be able to administer the machine, the way
+# live-config sets it up on other Debian live images.
+cat > /etc/sudoers.d/90-labshield-live <<'SUDO'
+lab ALL=(ALL) NOPASSWD: ALL
+SUDO
+chmod 0440 /etc/sudoers.d/90-labshield-live
+
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat > /etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf <<CONF
+cat > /etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf <<'EOF'
 [Seat:*]
-autologin-user=$user
+autologin-user=lab
 autologin-user-timeout=0
 autologin-session=xfce
-CONF
-echo "labshield: live user '$user' will autologin (found after ${waited}s)"
+EOF
+
+# Belt and braces: if the account is somehow missing at boot, say so on the
+# console rather than leaving a greeter with no account behind it.
+cat > /usr/local/sbin/labshield-autologin-fix <<'EOF'
+#!/bin/sh
+# Runs before lightdm and reports what it found.
+set -u
+groupadd -f autologin 2>/dev/null || true
+if getent passwd lab >/dev/null 2>&1; then
+	usermod -aG autologin lab 2>/dev/null || true
+	echo "labshield: the live user lab exists and will autologin"
+else
+	echo "labshield: there is no live user lab; the greeter will ask for a password" >&2
+fi
 exit 0
 EOF
 chmod 0755 /usr/local/sbin/labshield-autologin-fix
 
 cat > /etc/systemd/system/labshield-autologin.service <<'EOF'
 [Unit]
-Description=find the live user and let it log in without a password
+Description=check the live user can log in without a password
 Before=lightdm.service
 After=systemd-user-sessions.service local-fs.target
 
@@ -68,5 +75,5 @@ EOF
 ln -sf /etc/systemd/system/labshield-autologin.service \
 	/etc/systemd/system/multi-user.target.wants/labshield-autologin.service
 
-echo "ok: the live session autologins as whichever user live-config creates"
+echo "ok: the live medium has user lab, with autologin and passwordless sudo"
 exit 0
