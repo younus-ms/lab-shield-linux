@@ -166,6 +166,12 @@ jobs:
               tail -40 dist/build-${{ matrix.edition }}.log
               echo '```'
             fi
+            if [ -f dist/inside-${{ matrix.edition }}.txt ]; then
+              echo "### self-test files inside the image"
+              echo '```'
+              head -25 dist/inside-${{ matrix.edition }}.txt
+              echo '```'
+            fi
             if [ -f dist/structure-${{ matrix.edition }}.txt ]; then
               echo "### ISO structure"
               echo '```'
