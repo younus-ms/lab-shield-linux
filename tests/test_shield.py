@@ -53,6 +53,25 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(results["disk-encryption"]["status"], checks.STATUS_FAIL)
         self.assertIn("/dev/sda2", results["disk-encryption"]["detail"])
 
+    def test_zram_swap_is_not_a_disk_encryption_gap(self):
+        # The live image swaps to zram, which lives in RAM and is never written
+        # to a disk. The check called that an unencrypted swap on 24 Dec, which
+        # would tell an organisation its machine is exposed when it is not.
+        with open(os.path.join(self.root, "proc/swaps"), "w") as handle:
+            handle.write("Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+                         "/dev/zram0                              partition\t1999000\t\t0\t\t100\n")
+        results = self.by_id()
+        self.assertEqual(results["swap"]["status"], checks.STATUS_PASS)
+        self.assertIn("RAM", results["swap"]["detail"])
+
+    def test_plain_disk_swap_still_fails(self):
+        with open(os.path.join(self.root, "proc/swaps"), "w") as handle:
+            handle.write("Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+                         "/dev/sda3                               partition\t4194300\t\t0\t\t-2\n")
+        results = self.by_id()
+        self.assertEqual(results["swap"]["status"], checks.STATUS_FAIL)
+        self.assertIn("/dev/sda3", results["swap"]["detail"])
+
     def test_missing_rules_fail_audit(self):
         os.remove(os.path.join(self.root, "etc/audit/rules.d/shield.rules"))
         results = self.by_id()
@@ -147,3 +166,4 @@ class AuditExportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
