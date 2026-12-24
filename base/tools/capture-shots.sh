@@ -88,6 +88,66 @@ shot() {
 	fi
 }
 
+# Type a line of text into whatever window has focus, one key at a time. QEMU
+# names keys rather than characters, so the few characters this script needs
+# are mapped by hand and anything else is skipped.
+send_text() {
+	local text="$1" i ch key
+	i=0
+	while [ "$i" -lt "${#text}" ]; do
+		ch="${text:$i:1}"
+		case "$ch" in
+			' ') key=spc ;;
+			'-') key=minus ;;
+			'|') key=shift-backslash ;;
+			'>') key=shift-period ;;
+			'/') key=slash ;;
+			'.') key=period ;;
+			'_') key=shift-minus ;;
+			':') key=shift-semicolon ;;
+			'=') key=equal ;;
+			'"') key=shift-apostrophe ;;
+			[a-z0-9]) key="$ch" ;;
+			[A-Z]) key="shift-$(printf '%s' "$ch" | tr 'A-Z' 'a-z')" ;;
+			*) key="" ;;
+		esac
+		[ -n "$key" ] && mon "sendkey $key"
+		i=$((i + 1))
+	done
+}
+
+# The «درع» panel asks for its admin password with HTTP basic auth, and that
+# password is generated at first boot and printed to the journal. Nothing is
+# stored anywhere to make this repeatable, deliberately: a known default
+# credential in a compliance product would be the first thing a reviewer flags.
+# So the password is read out of the guest's own journal and typed in.
+shield_login() {
+	local pass=""
+	pass=$(grep -oE 'generated admin password for [^:]+: [^ ]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $NF}')
+	if [ -z "$pass" ]; then
+		echo "== password is not on the console; asking the guest to print it there"
+		mon "sendkey ctrl-alt-t"
+		sleep 3
+		send_text 'sudo sh -c "journalctl -u shield-admin|head -5>/dev/ttyS0"'
+		mon "sendkey ret"
+		sleep 5
+		pass=$(grep -oE 'generated admin password for [^:]+: [^ ]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $NF}')
+	fi
+	if [ -z "$pass" ]; then
+		echo "== could not read the admin password; the panel will stay at its prompt"
+		return 1
+	fi
+	echo "== typing the generated admin password into the panel"
+	mon "sendkey alt-tab"
+	sleep 2
+	send_text "admin"
+	mon "sendkey tab"
+	send_text "$pass"
+	mon "sendkey ret"
+	sleep 8
+	return 0
+}
+
 rm -f "$MON"
 echo "== booting $(basename "$ISO") for $EDITION with ${MEMORY} MB RAM"
 qemu-system-x86_64 \
@@ -111,6 +171,7 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 		6) mon "info status" ;;
 		15|20|30|45|60) mon "sendkey ret" ;;
 		90|120|150|180|210|240|270) shot "t${waited}" ;;
+		200) [ "$EDITION" = "shield" ] && shield_login ;;
 	esac
 	sleep 1
 	waited=$((waited + 1))
