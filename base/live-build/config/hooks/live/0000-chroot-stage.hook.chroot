@@ -1,0 +1,17 @@
+#!/bin/sh
+# This file exists to satisfy a quirk in live-build 20230502, and for no other
+# reason. Its chroot_hooks script runs the normal hooks only when BOTH
+#   config/hooks/normal/*.chroot  AND  (config/hooks/live/*.chroot or *.container)
+# match. Our live hooks are *.hook.live, because they run in the live session,
+# so without a *.chroot in this directory live-build silently skips every normal
+# hook: no Arabic defaults, no labhub unit, no nginx site, no mirror source, no
+# Shield hardening. The audit in the workflow caught that on run 51564495315.
+# Files here run in the chroot like the normal hooks, after them.
+set -e
+echo "== the chroot hook stage is active (0000-chroot-stage.hook.chroot)"
+edition=$(cat /etc/labshield/edition 2>/dev/null || true)
+if [ -z "$edition" ]; then
+	echo "FAIL: /etc/labshield/edition is missing, so every edition hook would guess" >&2
+	exit 1
+fi
+echo "ok: edition marker is '$edition'"
