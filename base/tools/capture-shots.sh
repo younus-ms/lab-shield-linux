@@ -17,9 +17,12 @@ OUT=""
 TIMEOUT=300
 MEMORY=2048
 CPUS=2
+VGA="std"
+SAFE=0
+TAG=""
 
 usage() {
-	echo "usage: $0 --iso FILE --edition lab|shield --out DIR [--timeout SEC] [--memory MB]" >&2
+	echo "usage: $0 --iso FILE --edition lab|shield --out DIR [--timeout SEC] [--memory MB] [--vga std|virtio] [--safe] [--tag NAME]" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -29,6 +32,9 @@ while [ $# -gt 0 ]; do
 		--out) OUT="$2"; shift 2 ;;
 		--timeout) TIMEOUT="$2"; shift 2 ;;
 		--memory) MEMORY="$2"; shift 2 ;;
+		--vga) VGA="$2"; shift 2 ;;
+		--safe) SAFE=1; shift ;;
+		--tag) TAG="$2"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "unknown option: $1" >&2; usage; exit 2 ;;
 	esac
@@ -79,7 +85,7 @@ PY
 
 shot() {
 	local name="$1"
-	local file="$OUT/$EDITION-$name.ppm"
+	local file="$OUT/$EDITION${TAG:+-$TAG}-$name.ppm"
 	mon "screendump $file"
 	if [ -s "$file" ]; then
 		echo "== captured $file ($(wc -c < "$file") bytes)"
@@ -154,7 +160,7 @@ qemu-system-x86_64 \
 	-machine "pc,accel=kvm:tcg" \
 	-smp "$CPUS" -m "$MEMORY" \
 	-cdrom "$ISO" -boot "order=d,menu=off" \
-	-display none -vga std \
+	-display none -vga "$VGA" \
 	-serial "file:$LOG" \
 	-monitor "unix:$MON,server,nowait" \
 	-netdev user,id=net0 -device e1000,netdev=net0 \
@@ -169,6 +175,7 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 	fi
 	case "$waited" in
 		6) mon "info status" ;;
+		12) [ "$SAFE" = "1" ] && mon "sendkey down" ;;
 		15|20|30|45|60) mon "sendkey ret" ;;
 		90|120|150|180|210|240|270) shot "t${waited}" ;;
 		200) [ "$EDITION" = "shield" ] && shield_login ;;
@@ -184,5 +191,11 @@ kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true
 
 echo "== frames for $EDITION:"
-ls -l "$OUT/$EDITION"-t*.ppm 2>/dev/null || echo "   none"
+ls -l "$OUT/$EDITION${TAG:+-$TAG}"-t*.ppm 2>/dev/null || echo "   none"
+
+# What the guest itself said about the graphical session. This is the evidence
+# that decides whether a black frame means "X never started" or "X is up and
+# nothing painted", and it is written out rather than guessed at.
+echo "== what the guest said about the display (${EDITION}${TAG:+ $TAG}):"
+grep -inE 'lightdm|xfce|Xorg|\(EE\)|\(WW\)|greeter|display-manager|drm|fb0|modeset' "$LOG" 2>/dev/null | tail -40 || echo "   nothing in the serial log mentions the display"
 exit 0
