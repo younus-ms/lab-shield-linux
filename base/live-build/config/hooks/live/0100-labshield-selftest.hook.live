@@ -14,12 +14,20 @@ echo "LABSHIELD-SELFTEST-START" > /dev/ttyS0 2>/dev/null || true
 
 # live-config runs this early; give systemd time to finish starting the services
 # this test asks about, so "inactive" means inactive and not "not yet".
+# $1 = systemd unit, $2 = process name to look for when systemd is not running
 wait_service() {
 	i=0
 	s=unknown
 	while [ "$i" -lt 90 ]; do
-		s=$(systemctl is-active "$1" 2>/dev/null)
-		[ "$s" = "active" ] && break
+		if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+			s=$(systemctl is-active "$1" 2>/dev/null)
+			[ "$s" = "active" ] && break
+		elif pgrep -f "$2" >/dev/null 2>&1; then
+			s=active
+			break
+		else
+			s=inactive
+		fi
 		sleep 2
 		i=$((i + 2))
 	done
@@ -39,7 +47,7 @@ installer=no; command -v calamares >/dev/null 2>&1 && installer=yes
 
 labhub=skip; mirror=skip; shield=skip; encryption=skip; auditd=skip; firewall=skip
 if [ "$EDITION" = "lab" ]; then
-	labhub=$(wait_service labhub-server.service)
+	labhub=$(wait_service labhub-server.service labhub-server)
 	if [ -d /srv/lab-mirror/dists ]; then
 		if apt-get -o Dir::State=/run/aptcheck -o Dir::Cache=/run/aptcheck/cache \
 			-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/lab-mirror.list \
@@ -54,7 +62,7 @@ if [ "$EDITION" = "lab" ]; then
 fi
 
 if [ "$EDITION" = "shield" ]; then
-	auditd=$(wait_service auditd.service)
+	auditd=$(wait_service auditd.service auditd)
 	firewall=$(nft list ruleset 2>/dev/null | grep -c "chain input" || true)
 	[ -n "$firewall" ] || firewall=0
 	# real encryption test: format and open a throwaway LUKS container
