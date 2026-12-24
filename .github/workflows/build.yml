@@ -136,6 +136,17 @@ jobs:
           check "self-test script is in the image" "inimg 'usr/local/sbin/labshield-selftest'"
           check "self-test unit is in the image" "inimg 'etc/systemd/system/labshield-selftest.service'"
           check "self-test unit is enabled at boot" "inimg 'multi-user.target.wants/labshield-selftest.service'"
+          # the chroot hooks write these; if the hook stage is skipped they vanish
+          check "the chroot hooks ran (/etc/labshield/version)" "inimg 'etc/labshield/version'"
+          check "Arabic locale is generated" "inimg 'usr/lib/locale/ar_EG'"
+          check "Noto Naskh Arabic is in the image" "inimg 'NotoNaskhArabic'"
+          check "Calamares settings are in the image" "inimg 'etc/calamares/settings.conf'"
+          EDITION_FILE="$(unsquashfs -cat /tmp/fs.squashfs etc/labshield/edition 2>/dev/null | tr -d '[:space:]')"
+          if [ "$EDITION_FILE" = "${{ matrix.edition }}" ]; then
+            verdict "edition marker says $EDITION_FILE" OK
+          else
+            verdict "edition marker says '${EDITION_FILE:-missing}'" FAIL
+          fi
           # informational: live-build decides where a hooks/live file lands, so
           # print what is actually there instead of gating on a guessed path
           echo "live-config entries found in the image:"
