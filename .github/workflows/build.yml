@@ -138,7 +138,13 @@ jobs:
           check "self-test unit is enabled at boot" "inimg 'multi-user.target.wants/labshield-selftest.service'"
           # the chroot hooks write these; if the hook stage is skipped they vanish
           check "the chroot hooks ran (/etc/labshield/version)" "inimg 'etc/labshield/version[[:space:]]*$'"
-          check "Arabic locale is generated" "inimg 'usr/lib/locale/ar_EG'"
+          check "the compiled locale archive is in the image" "inimg 'usr/lib/locale/locale-archive'"
+          DEFAULT_LOCALE="$(unsquashfs -cat /tmp/fs.squashfs etc/default/locale 2>/dev/null | tr '\n' ' ')"
+          case "$DEFAULT_LOCALE" in
+            *ar_EG*) verdict "the default locale is ar_EG.UTF-8" OK ;;
+            *)       verdict "the default locale is ar_EG.UTF-8 (got '${DEFAULT_LOCALE:-missing}')" FAIL ;;
+          esac
+          check "the hook confirmed ar_EG with locale -a" "grep -q 'ok: ar_EG locale is generated' dist/build-${{ matrix.edition }}.log"
           check "Noto Naskh Arabic is in the image" "inimg 'NotoNaskhArabic'"
           check "Calamares settings are in the image" "inimg 'etc/calamares/settings.conf'"
           EDITION_FILE="$(unsquashfs -cat /tmp/fs.squashfs etc/labshield/edition 2>/dev/null | tr -d '[:space:]')"
