@@ -8,3 +8,9 @@ lightdm-gtk-greeter
 mousepad
 xfce4-power-manager
 xfce4-screenshooter
+# A lab machine without a browser is not usable for the rest of the course, and
+# the lab manager and the «درع» panel are both web pages served by this machine.
+# Firefox ESR is the browser Debian supports for a stable release, and the
+# Arabic language pack makes its own interface Arabic too.
+firefox-esr
+firefox-esr-l10n-ar
