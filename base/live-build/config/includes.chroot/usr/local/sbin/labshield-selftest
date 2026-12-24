@@ -5,10 +5,10 @@
 # can prove the image booted and works, then optionally powers off. Nothing
 # here is a claim about hardware we have not seen: it reports what this boot
 # actually measured.
-# Runs only when the boot parameters ask for it. The image's own boot menu asks
-# for it; an installed system does not, so nobody pays this cost at every boot.
+# Only in a live session: live-boot creates /lib/live/mount. An installed system
+# does not have it, so a school machine does not pay this cost at every boot.
+[ -d /lib/live/mount ] || [ -n "${LABSHIELD_FORCE_SELFTEST:-}" ] || exit 0
 [ -e /run/labshield-selftest.done ] && exit 0
-grep -q "labshield.selftest=1" /proc/cmdline 2>/dev/null || exit 0
 : > /run/labshield-selftest.done
 set -u
 
