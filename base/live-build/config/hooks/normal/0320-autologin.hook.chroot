@@ -15,17 +15,26 @@ autologin-user-timeout=0
 autologin-session=xfce
 EOF
 
-# Debian's lightdm only autologins a user in the autologin group, and the live
-# user does not exist yet at build time: it is created at boot by live-config.
-# So the group membership is done at boot, just before lightdm starts.
+# Debian's lightdm only autologins a user who is in the autologin group, and the
+# live user does not exist at build time: live-config creates it during boot.
+# The first attempt at this ran before the user existed and the greeter stayed
+# up, so the fix now waits for the user before giving up.
 cat > /usr/local/sbin/labshield-autologin-fix <<'EOF'
 #!/bin/sh
-# Runs before lightdm: put the live user in the group autologin needs.
+# Runs before lightdm: make sure the live user may log in without a password.
 set -u
 groupadd -f autologin 2>/dev/null || true
-if getent passwd lab >/dev/null 2>&1; then
-	usermod -aG autologin lab 2>/dev/null || true
-fi
+waited=0
+while [ "$waited" -lt 30 ]; do
+	if getent passwd lab >/dev/null 2>&1; then
+		usermod -aG autologin lab 2>/dev/null || true
+		echo "labshield: lab is in the autologin group (after ${waited}s)"
+		exit 0
+	fi
+	sleep 1
+	waited=$((waited + 1))
+done
+echo "labshield: the live user lab never appeared; the greeter will ask for a password" >&2
 exit 0
 EOF
 chmod 0755 /usr/local/sbin/labshield-autologin-fix
@@ -34,12 +43,14 @@ cat > /etc/systemd/system/labshield-autologin.service <<'EOF'
 [Unit]
 Description=allow the live user to log in without a password
 Before=lightdm.service
-After=systemd-user-sessions.service
+After=systemd-user-sessions.service local-fs.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/labshield-autologin-fix
+StandardOutput=journal+console
+StandardError=journal+console
 
 [Install]
 WantedBy=multi-user.target
