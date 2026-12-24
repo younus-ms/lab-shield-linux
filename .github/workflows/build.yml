@@ -22,6 +22,12 @@ on:
         default: "no"
         type: choice
         options: ["no", "yes"]
+      shots:
+        description: "also boot each built ISO with a display and photograph the screen"
+        required: true
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
   push:
     branches: [main]
     paths:
@@ -410,3 +416,77 @@ jobs:
           path: /tmp/lab-mirror-*.tar.gz
           retention-days: 3
           if-no-files-found: error
+
+  shots:
+    # Photographs the guest's own screen: boots each ISO that this run just
+    # built, with a display attached, and dumps the framebuffer on a schedule.
+    # The frames are committed to a scratch branch as base64 text, because a
+    # build artifact cannot be read back and a binary cannot be read through
+    # the API without being mangled.
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.shots == 'yes'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install qemu and image tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 netpbm
+
+      - name: fetch the ISOs this run built
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: boot each edition with a display and photograph the screen
+        run: |
+          set -e
+          mkdir -p shots
+          for ed in lab shield; do
+            ISO="$(ls dist/lab-shield-$ed/*.iso 2>/dev/null | head -1)"
+            echo "== $ed iso: $ISO"
+            if [ -z "$ISO" ]; then echo "no ISO for $ed" >&2; continue; fi
+            ./base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 300 || true
+          done
+          ls -l shots
+
+      - name: measure every frame and keep the usable ones
+        run: |
+          set -e
+          python3 base/tools/frame-report.py shots
+          echo "--- kept:"
+          ls -l shots/*.b64 2>/dev/null || echo none
+
+      - name: summary
+        if: always()
+        run: |
+          {
+            echo "### screenshots of the guest's own screen"
+            echo ""
+            if [ -f shots/index.json ]; then
+              echo '```'
+              cat shots/index.json
+              echo '```'
+            fi
+            echo ""
+            echo "kept frames: $(ls shots/*.b64 2>/dev/null | wc -l)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: publish the frames to a scratch branch
+        if: always()
+        run: |
+          set -e
+          if [ -z "$(ls shots/*.b64 2>/dev/null)" ]; then
+            echo "no usable frame; nothing to publish"
+            exit 0
+          fi
+          git config user.name "lab-shield build"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B shots
+          git add -f shots/*.b64 shots/index.json
+          git commit -m "shots: run $GITHUB_RUN_ID"
+          git push -f origin shots
