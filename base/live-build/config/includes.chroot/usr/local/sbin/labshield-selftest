@@ -44,8 +44,19 @@ wait_service() {
 }
 
 OUT=/run/labshield-selftest.json
+# the live session has reported en_US.UTF-8 on both editions even though the
+# image ships LANG=ar_EG.UTF-8, so report the file and the kernel parameter too
+locale_file=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | head -1 | tr -d '"')
+cmdline_locale=$(sed -n 's/.*[[:space:]]locale=\([^[:space:]]*\).*/\1/p' /proc/cmdline 2>/dev/null)
+shield_notpassing=none
 EDITION=$(sed -n 's/.*labshield.edition=\([a-z]*\).*/\1/p' /proc/cmdline)
 [ -n "$EDITION" ] || EDITION=$(cat /etc/labshield/edition 2>/dev/null || echo lab)
+shield_notpassing=none
+if [ "$EDITION" = "shield" ]; then
+	shield_notpassing=$(python3 /usr/lib/shield/checks.py --root / --json 2>/dev/null | \
+		python3 -c 'import json,sys; d=json.load(sys.stdin); print(",".join(c["id"]+":"+c["status"] for c in d["checks"] if c["status"] not in ("pass","warn")) or "none")' 2>/dev/null || echo "unknown")
+	[ -n "$shield_notpassing" ] || shield_notpassing=none
+fi
 
 mem_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo)
 lang=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | head -1 | tr -d '"')
@@ -57,6 +68,7 @@ labhub=skip; mirror=skip; shield='{}'; encryption=skip; auditd=skip; firewall=sk
 if [ "$EDITION" = "lab" ]; then
 	labhub=$(wait_service labhub-server.service labhub-server)
 	if [ -d /srv/lab-mirror/dists ]; then
+		mkdir -p /run/aptcheck/lists/partial /run/aptcheck/cache/archives/partial
 		if apt-get -o Dir::State=/run/aptcheck -o Dir::Cache=/run/aptcheck/cache \
 			-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/lab-mirror.list \
 			-o Dir::Etc::sourceparts=- -o Dir::Log=- update >/tmp/apt.log 2>&1; then
@@ -96,6 +108,8 @@ cat > "$OUT" <<JSON
  "installer":$([ "$installer" = yes ] && echo true || echo false),
  "labhub":"$(oneline "$labhub")","mirror":"$(oneline "$mirror")","encryption":"$(oneline "$encryption")",
  "auditd":"$(oneline "$auditd")","firewall_chains":"$(oneline "$firewall")","shield_checks":$shield,
+ "shield_notpassing":"$(oneline "$shield_notpassing")","locale_file":"$(oneline "$locale_file")",
+ "cmdline_locale":"$(oneline "$cmdline_locale")",
  "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)",
  "booted_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 JSON
@@ -107,4 +121,5 @@ if grep -q "labshield.autopoweroff=1" /proc/cmdline; then
 	sleep 2
 	systemctl poweroff -i || poweroff -f
 fi
+
 
