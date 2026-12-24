@@ -211,10 +211,24 @@ def check_swap_encryption(root="/"):
         lines = [line for line in swaps.splitlines()[1:] if line.strip()]
         if not lines:
             return (STATUS_PASS, "no swap in use")
+        # zram swap lives in RAM: it is never written to a disk, so it is not a
+        # disk-encryption gap. Reporting it as a failure (which the live image
+        # did on 24 Dec) would tell an organisation its machine is exposed when
+        # it is not. Real block-device swap that is not on a mapper still fails.
+        ram_swap = []
         for line in lines:
             device = line.split()[0]
+            if device.startswith("/dev/zram"):
+                ram_swap.append(device)
+                continue
             if not device.startswith("/dev/mapper/"):
                 return (STATUS_FAIL, "swap on %s is not encrypted" % device)
+        if ram_swap and len(ram_swap) == len(lines):
+            return (STATUS_PASS, "swap is in RAM only (%s), nothing is written to disk"
+                    % ", ".join(ram_swap))
+        if ram_swap:
+            return (STATUS_PASS, "disk swap is encrypted; %s is RAM only"
+                    % ", ".join(ram_swap))
         return (STATUS_PASS, "all swap is on encrypted mapper devices")
     if "swap" in crypttab:
         return (STATUS_PASS, "encrypted swap entry in /etc/crypttab")
@@ -299,3 +313,4 @@ if __name__ == "__main__":
         for item in data:
             print("%-9s %-22s %s" % (item["status"], item["id"], item["detail"]))
         print(summary(data))
+
