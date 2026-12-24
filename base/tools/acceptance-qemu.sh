@@ -49,18 +49,50 @@ if [ ! -w "$LOGDIR" ]; then
 fi
 : > "$LOG" || { echo "cannot write $LOG" >&2; exit 5; }
 
+# qemu's monitor socket: lets the test press Enter at the boot menu and take a
+# picture of the screen, so a boot that prints nothing at all is diagnosable.
+MON="${LOG}.mon"
+mon() {
+	python3 - "$MON" "$1" <<'PY' 2>/dev/null || true
+import socket, sys, time
+path, cmd = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(5)
+try:
+    s.connect(path)
+    time.sleep(0.2)
+    try:
+        s.recv(65536)
+    except OSError:
+        pass
+    s.sendall((cmd + "\n").encode())
+    time.sleep(0.3)
+    try:
+        s.recv(65536)
+    except OSError:
+        pass
+    s.close()
+except OSError:
+    pass
+PY
+}
+
 boot_with() {
 	local accel="$1"
 	echo "== booting $(basename "$ISO") with $MEMORY MB RAM, accel=$accel, timeout ${TIMEOUT}s"
 	echo "== qemu accel=$accel" >> "$LOG"
-	# the serial console goes to $LOG; qemu's own messages go beside it so the
-	# two writers never truncate each other's file
+	rm -f "$MON"
+	# The serial console goes to $LOG and qemu's own messages go beside it. The
+	# live ISO waits at its boot menu (live-build ships timeout 0), so the test
+	# presses Enter a few times, and keeps a picture of the screen in case the
+	# image never gets as far as the kernel.
 	qemu-system-x86_64 \
-		-machine "q35,accel=$accel" \
+		-machine "pc,accel=$accel" \
 		-smp "$CPUS" -m "$MEMORY" \
-		-cdrom "$ISO" -boot d \
+		-cdrom "$ISO" -boot "order=d,menu=off" \
 		-display none -vga std \
 		-serial "file:$LOG" \
+		-monitor "unix:$MON,server,nowait" \
 		-netdev user,id=net0 -device e1000,netdev=net0 \
 		-no-reboot >> "$LOG.qemu" 2>&1 &
 	local pid=$!
@@ -75,12 +107,18 @@ boot_with() {
 			echo "== qemu exited after ${waited}s (accel=$accel)"
 			return 1
 		fi
+		case "$waited" in
+			12) mon "screendump ${LOG%.log}-t12.ppm" ;;
+			15|20|30|45|60|90|150) mon "sendkey ret" ;;
+			180) mon "screendump ${LOG%.log}-t180.ppm" ;;
+		esac
 		sleep 1
 		waited=$((waited + 1))
 		if [ $((waited % 30)) -eq 0 ]; then
 			echo "== still booting after ${waited}s (accel=$accel)"
 		fi
 	done
+	mon "screendump ${LOG%.log}-timeout.ppm"
 	kill "$pid" 2>/dev/null || true
 	wait "$pid" 2>/dev/null || true
 	echo "== timeout after ${TIMEOUT}s (accel=$accel)"
@@ -105,6 +143,8 @@ if [ -z "$LINE" ]; then
 	tail -60 "$LOG" >&2 || true
 	echo "---- last qemu lines ----" >&2
 	tail -20 "$LOG.qemu" >&2 || true
+	echo "---- screen pictures ----" >&2
+	ls -l "${LOG%.log}"*.ppm 2>/dev/null >&2 || echo "none captured" >&2
 	exit 1
 fi
 
