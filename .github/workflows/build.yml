@@ -185,7 +185,7 @@ jobs:
           echo "build log lines: $(wc -l < dist/build-${{ matrix.edition }}.log 2>/dev/null || echo 0)"
           echo "every line in the build log that mentions a hook:"
           grep -niE 'hook' "dist/build-${{ matrix.edition }}.log" 2>/dev/null | head -30 || echo "(none)"
-          echo "locale entries: $(grep -oE '/usr/lib/locale/[^ ]*' /tmp/fs.txt | head -6 | tr '\n' ' ')"
+          echo "locale dirs: $(grep -oE '/usr/lib/locale/[^/]+' /tmp/fs.txt | sort -u | tr '\n' ' ')"
           echo "init.d entries: $(grep -oE '/etc/init.d/[^ ]*' /tmp/fs.txt | head -8 | tr '\n' ' ')"
 
           echo "---- audit verdict: $fail failed check(s) ----"
@@ -209,7 +209,7 @@ jobs:
             fi
             echo '```'
             echo ""
-            echo "locale entries: $(grep -oE '/usr/lib/locale/[^ ]*' /tmp/fs.txt | head -6 | tr '\n' ' ')"
+            echo "locale dirs: $(grep -oE '/usr/lib/locale/[^/]+' /tmp/fs.txt | sort -u | tr '\n' ' ')"
             echo "init.d entries: $(grep -oE '/etc/init.d/[^ ]*' /tmp/fs.txt | head -8 | tr '\n' ' ')"
             echo ""
             echo "hook stage evidence:"
