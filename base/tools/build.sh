@@ -76,6 +76,19 @@ echo "== assemble the tree (shared base, then the edition overlay)"
 cp -a "$REPO/base/live-build/." "$WORK/"
 cp -a "$REPO/editions/$EDITION/live-build/." "$WORK/"
 
+# The live self-test is a file plus an init script and a systemd unit. Git
+# carries neither the executable bit nor the symlinks that enable it, so set
+# both here, before live-build copies the chroot.
+SELFTEST="$WORK/config/includes.chroot/usr/local/sbin/labshield-selftest"
+INITD="$WORK/config/includes.chroot/etc/init.d/labshield-selftest"
+chmod 0755 "$SELFTEST" "$INITD" 2>/dev/null || true
+mkdir -p "$WORK/config/includes.chroot/etc/rc2.d" \
+	"$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
+ln -sf ../init.d/labshield-selftest \
+	"$WORK/config/includes.chroot/etc/rc2.d/S99labshield-selftest"
+ln -sf ../labshield-selftest.service \
+	"$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/labshield-selftest.service"
+
 echo "== installer configuration into the image"
 mkdir -p "$WORK/config/includes.chroot/etc/calamares"
 cp -a "$WORK/calamares/." "$WORK/config/includes.chroot/etc/calamares/"
@@ -218,12 +231,12 @@ default live
 label live
 	menu label ^Start ${EDITION_LABEL} ${VERSION}
 	kernel /live/vmlinuz
-	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
 
 label live-safe
 	menu label ^Safe mode (no kernel mode setting)
 	kernel /live/vmlinuz
-	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
 EOF
 	# live-build's binary stage also skipped the live hooks, so put them where
 	# live-boot looks for them (/lib/live/config on the image)
