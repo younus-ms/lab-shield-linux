@@ -170,6 +170,17 @@ jobs:
             check "shield-admin is enabled at boot" "inimg 'multi-user.target.wants/shield-admin.service'"
           fi
 
+          # what the chroot hooks actually did: the build log is in this job
+          echo "---- chroot hook lines from the build log ----"
+          if [ -f "dist/build-${{ matrix.edition }}.log" ]; then
+            grep -nE 'Executing hook|^== |^ok: |skip: |hook .* failed|WARNING' "dist/build-${{ matrix.edition }}.log" | tail -60 || true
+          else
+            echo "(no build log at dist/build-${{ matrix.edition }}.log)"
+          fi
+          echo "edition file bytes: $(unsquashfs -cat /tmp/fs.squashfs etc/labshield/edition 2>/dev/null | od -c | head -2 | tr '\n' ' ')"
+          echo "locale entries: $(grep -oE '/usr/lib/locale/[^ ]*' /tmp/fs.txt | head -6 | tr '\n' ' ')"
+          echo "init.d entries: $(grep -oE '/etc/init.d/[^ ]*' /tmp/fs.txt | head -8 | tr '\n' ' ')"
+
           echo "---- audit verdict: $fail failed check(s) ----"
           {
             echo "### offline audit of the image (${{ matrix.edition }})"
@@ -181,6 +192,18 @@ jobs:
             echo '```'
             echo ""
             echo "live-config entries: $(grep -oE '/lib/live/config/[^ ]*labshield[^ ]*' /tmp/fs.txt | tr '\n' ' ' || echo none)"
+            echo ""
+            echo "chroot hook lines from the build log:"
+            echo '```'
+            if [ -f "dist/build-${{ matrix.edition }}.log" ]; then
+              grep -nE 'Executing hook|^== |^ok: |skip: |hook .* failed|WARNING' "dist/build-${{ matrix.edition }}.log" | tail -60 || true
+            else
+              echo "(no build log)"
+            fi
+            echo '```'
+            echo ""
+            echo "locale entries: $(grep -oE '/usr/lib/locale/[^ ]*' /tmp/fs.txt | head -6 | tr '\n' ' ')"
+            echo "init.d entries: $(grep -oE '/etc/init.d/[^ ]*' /tmp/fs.txt | head -8 | tr '\n' ' ')"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$fail" -gt 0 ]; then echo "offline audit failed: $fail check(s)" >&2; exit 1; fi
           echo "offline audit passed"
@@ -201,7 +224,7 @@ jobs:
             --edition ${{ matrix.edition }} \
             --log "$LOG" \
             --report dist/acceptance-${{ matrix.edition }}.json \
-            --memory 2048 --timeout 2700
+            --memory 2048 --timeout 900
           rc=$?
           set -e
           cp -f "$LOG" dist/boot-${{ matrix.edition }}.log 2>/dev/null || true
