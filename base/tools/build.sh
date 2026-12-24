@@ -159,31 +159,70 @@ STAMP=$(date -u +%Y%m%d)
 TARGET="$OUT/lab-shield-$EDITION-$VERSION-$STAMP-amd64.iso"
 cp "$ISO" "$TARGET"
 
+# live-build's ISO stage has not been putting a boot record in the image on this
+# runner, so check for one and, when it is missing, build the image again here
+# from live-build's own binary tree with an explicit isolinux boot image.
+has_boot_record() {
+	xorriso -indev "$1" -report_el_torito plain 2>/dev/null | grep -q "El Torito img path"
+}
+
+BINDIR="$WORK/binary"
+if ! has_boot_record "$TARGET"; then
+	echo "== the image has no boot record; looking at live-build's binary tree"
+	ls -l "$BINDIR" 2>/dev/null | head -20 || echo "no $BINDIR"
+	ISOBOOT=""
+	if [ -f "$BINDIR/isolinux/isolinux.bin" ]; then
+		ISOBOOT="isolinux/isolinux.bin"
+	elif [ -f "$BINDIR/boot/isolinux/isolinux.bin" ]; then
+		ISOBOOT="boot/isolinux/isolinux.bin"
+	fi
+	echo "== isolinux boot image: ${ISOBOOT:-NOT FOUND}"
+	if [ -n "$ISOBOOT" ]; then
+		MBR=""
+		for c in /usr/lib/ISOLINUX/isohdpfx.bin /usr/lib/syslinux/mbr/isohdpfx.bin; do
+			[ -f "$c" ] && MBR="$c" && break
+		done
+		CATDIR=$(dirname "$ISOBOOT")
+		if xorriso -as mkisofs -r -J -joliet-long -l \
+				${MBR:+-isohybrid-mbr "$MBR"} \
+				-b "$ISOBOOT" -c "$CATDIR/boot.cat" -no-emul-boot \
+				-boot-load-size 4 -boot-info-table \
+				-o "$TARGET.rebuilt" "$BINDIR" > "$OUT/rebuild-$EDITION.log" 2>&1; then
+			mv "$TARGET.rebuilt" "$TARGET"
+			echo "ok: rebuilt the image with an explicit boot record"
+		else
+			echo "WARNING: the rebuild failed; see $OUT/rebuild-$EDITION.log" >&2
+			tail -20 "$OUT/rebuild-$EDITION.log" >&2 || true
+			rm -f "$TARGET.rebuilt"
+		fi
+	fi
+fi
+
 # The live ISO ships its boot menu with "timeout 0": it waits for someone to
 # press Enter, which is right for a person and wrong for an unattended install
-# and for the automated boot test. Rewrite the menu in the finished image so it
-# boots the default entry after five seconds, and keep the original in the log.
+# and for the automated boot test. Rewrite the menu so it boots the default
+# entry after five seconds, and keep the original in the log.
 TMPD=$(mktemp -d)
-if xorriso -osirrox on -indev "$TARGET" -extract /isolinux/isolinux.cfg "$TMPD/isolinux.cfg" \
-		>/dev/null 2>&1; then
-	echo "== isolinux.cfg in the image:"
-	cat "$TMPD/isolinux.cfg"
-	if grep -qE '^timeout' "$TMPD/isolinux.cfg"; then
-		sed -i 's/^timeout.*/timeout 50/' "$TMPD/isolinux.cfg"
-	else
-		echo "timeout 50" >> "$TMPD/isolinux.cfg"
+for cfg in /isolinux/isolinux.cfg /boot/isolinux/isolinux.cfg; do
+	if xorriso -osirrox on -indev "$TARGET" -extract "$cfg" "$TMPD/isolinux.cfg" >/dev/null 2>&1; then
+		echo "== $cfg in the image:"
+		cat "$TMPD/isolinux.cfg"
+		if grep -qE '^timeout' "$TMPD/isolinux.cfg"; then
+			sed -i 's/^timeout.*/timeout 50/' "$TMPD/isolinux.cfg"
+		else
+			echo "timeout 50" >> "$TMPD/isolinux.cfg"
+		fi
+		if xorriso -indev "$TARGET" -outdev "$TARGET.patched" -boot_image any keep \
+				-map "$TMPD/isolinux.cfg" "$cfg" > "$OUT/patch-$EDITION.log" 2>&1; then
+			mv "$TARGET.patched" "$TARGET"
+			echo "ok: the boot menu now auto-boots after 5 seconds"
+		else
+			echo "WARNING: could not patch the boot menu; see $OUT/patch-$EDITION.log" >&2
+			rm -f "$TARGET.patched"
+		fi
+		break
 	fi
-	if xorriso -indev "$TARGET" -outdev "$TARGET.patched" -boot_image any keep \
-			-map "$TMPD/isolinux.cfg" /isolinux/isolinux.cfg > "$OUT/patch-$EDITION.log" 2>&1; then
-		mv "$TARGET.patched" "$TARGET"
-		echo "ok: the boot menu now auto-boots after 5 seconds"
-	else
-		echo "WARNING: could not patch the boot menu; see $OUT/patch-$EDITION.log" >&2
-		rm -f "$TARGET.patched"
-	fi
-else
-	echo "WARNING: no /isolinux/isolinux.cfg in the image; the boot menu keeps its own timeout" >&2
-fi
+done
 rm -rf "$TMPD"
 
 # Make the image bootable from a USB stick as well as from a CD or a VM.
@@ -210,7 +249,7 @@ echo "== structural checks on the ISO"
 	echo "--- live filesystem ---"
 	xorriso -indev "$TARGET" -find / -name "filesystem.squashfs" -exec lsdl 2>&1 | head -5
 } | tee "$OUT/structure-$EDITION.txt"
-if ! grep -qi "El Torito" "$OUT/structure-$EDITION.txt"; then
+if ! has_boot_record "$TARGET"; then
 	echo "== BUILD FAILED: the ISO has no boot record, so it cannot boot" >&2
 	echo "== last 60 lines of the live-build log" >&2
 	tail -60 "$OUT/build-$EDITION.log" >&2
