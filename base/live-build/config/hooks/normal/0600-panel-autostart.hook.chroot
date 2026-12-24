@@ -1,0 +1,50 @@
+#!/bin/sh
+# Open the machine's own panel when the live session starts.
+#
+# The lab manager and the «درع» panel are web pages served by the machine
+# itself, so on a machine handed to a class the useful thing is that the page
+# is already open when the desktop appears.
+set -e
+
+# Firefox is in the shared desktop package list. These settings keep it from
+# opening a first-run page or asking to import data on a machine that has just
+# booted, which on a live medium is noise a trainee should not have to dismiss.
+mkdir -p /etc/firefox-esr
+cat > /etc/firefox-esr/policies.json <<'EOF'
+{
+  "policies": {
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "DontCheckDefaultBrowser": true,
+    "DisplayBookmarksToolbar": false,
+    "NoDefaultBookmarks": true
+  }
+}
+EOF
+
+# Which panel this edition serves. The shield panel is installed by the shield
+# hook, which runs before this one.
+if [ -f /usr/lib/shield/shield_admin.py ]; then
+	URL="http://127.0.0.1:8100/"
+	LABEL="لوحة درع"
+else
+	URL="http://127.0.0.1:8099/"
+	LABEL="مدير المعمل"
+fi
+
+mkdir -p /etc/xdg/autostart
+cat > /etc/xdg/autostart/labshield-panel.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=$LABEL
+Comment=opens with the live session so the panel is one window away
+Exec=firefox-esr --new-window $URL
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=10
+EOF
+chmod 0644 /etc/xdg/autostart/labshield-panel.desktop
+
+echo "ok: the live session opens $URL in firefox-esr"
+exit 0
