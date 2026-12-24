@@ -36,7 +36,7 @@ lb config noauto \
 	--chroot-filesystem squashfs \
 	--compression xz \
 	--initramfs live-boot \
-	--init systemd \
+	--initsystem systemd \
 	--firmware-binary false \
 	--firmware-chroot false \
 	--cache true \
