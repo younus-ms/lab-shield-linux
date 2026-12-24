@@ -1,0 +1,10 @@
+[Unit]
+Description=Lab and Shield Linux live self-test
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/sbin/labshield-selftest
+
+[Install]
+WantedBy=multi-user.target
