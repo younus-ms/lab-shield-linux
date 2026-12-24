@@ -145,6 +145,9 @@ if ! lb build > "$OUT/build-$EDITION.log" 2>&1; then
 	fi
 fi
 tail -5 "$OUT/build-$EDITION.log"
+echo "== live-build stages in the log"
+grep -nE "^\[.*\] lb_(config|bootstrap|chroot|binary|source)" "$OUT/build-$EDITION.log" || true
+grep -cE "^P: Begin" "$OUT/build-$EDITION.log" | sed "s/^/P: Begin lines: /"
 
 ISO=$(ls -1 "$WORK"/*.iso 2>/dev/null | head -1)
 if [ -z "$ISO" ]; then
@@ -155,6 +158,33 @@ fi
 STAMP=$(date -u +%Y%m%d)
 TARGET="$OUT/lab-shield-$EDITION-$VERSION-$STAMP-amd64.iso"
 cp "$ISO" "$TARGET"
+
+# The live ISO ships its boot menu with "timeout 0": it waits for someone to
+# press Enter, which is right for a person and wrong for an unattended install
+# and for the automated boot test. Rewrite the menu in the finished image so it
+# boots the default entry after five seconds, and keep the original in the log.
+TMPD=$(mktemp -d)
+if xorriso -osirrox on -indev "$TARGET" -extract /isolinux/isolinux.cfg "$TMPD/isolinux.cfg" \
+		>/dev/null 2>&1; then
+	echo "== isolinux.cfg in the image:"
+	cat "$TMPD/isolinux.cfg"
+	if grep -qE '^timeout' "$TMPD/isolinux.cfg"; then
+		sed -i 's/^timeout.*/timeout 50/' "$TMPD/isolinux.cfg"
+	else
+		echo "timeout 50" >> "$TMPD/isolinux.cfg"
+	fi
+	if xorriso -indev "$TARGET" -outdev "$TARGET.patched" -boot_image any keep \
+			-map "$TMPD/isolinux.cfg" /isolinux/isolinux.cfg > "$OUT/patch-$EDITION.log" 2>&1; then
+		mv "$TARGET.patched" "$TARGET"
+		echo "ok: the boot menu now auto-boots after 5 seconds"
+	else
+		echo "WARNING: could not patch the boot menu; see $OUT/patch-$EDITION.log" >&2
+		rm -f "$TARGET.patched"
+	fi
+else
+	echo "WARNING: no /isolinux/isolinux.cfg in the image; the boot menu keeps its own timeout" >&2
+fi
+rm -rf "$TMPD"
 
 # Make the image bootable from a USB stick as well as from a CD or a VM.
 # live-build's own hybrid step calls isohybrid from inside its binary stage,
@@ -172,10 +202,19 @@ fi
 (cd "$OUT" && sha256sum "$(basename "$TARGET")" > "$(basename "$TARGET").sha256")
 
 echo "== structural checks on the ISO"
-xorriso -indev "$TARGET" -report_el_torito plain -find / -name "filesystem.squashfs" -exec lsdl 2>/dev/null \
-	| tee "$OUT/structure-$EDITION.txt" || true
+{
+	echo "--- top of the image ---"
+	xorriso -indev "$TARGET" -find / -exec lsdl 2>&1 | head -25
+	echo "--- El Torito ---"
+	xorriso -indev "$TARGET" -report_el_torito plain 2>&1 | head -30
+	echo "--- live filesystem ---"
+	xorriso -indev "$TARGET" -find / -name "filesystem.squashfs" -exec lsdl 2>&1 | head -5
+} | tee "$OUT/structure-$EDITION.txt"
 if ! grep -qi "El Torito" "$OUT/structure-$EDITION.txt"; then
-	echo "WARNING: no El Torito boot record found in the ISO" >&2
+	echo "== BUILD FAILED: the ISO has no boot record, so it cannot boot" >&2
+	echo "== last 60 lines of the live-build log" >&2
+	tail -60 "$OUT/build-$EDITION.log" >&2
+	exit 6
 fi
 
 python3 - "$TARGET" "$EDITION" "$VERSION" "$OUT" <<'INFO'
