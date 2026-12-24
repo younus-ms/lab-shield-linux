@@ -4,7 +4,6 @@ systemd-sysv
 live-boot
 live-config
 live-config-systemd
-live-config-sysvinit
 locales
 console-setup
 keyboard-configuration
