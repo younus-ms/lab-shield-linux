@@ -93,6 +93,7 @@ cat > "$OUT" <<JSON
  "installer":$([ "$installer" = yes ] && echo true || echo false),
  "labhub":"$(oneline "$labhub")","mirror":"$(oneline "$mirror")","encryption":"$(oneline "$encryption")",
  "auditd":"$(oneline "$auditd")","firewall_chains":"$(oneline "$firewall")","shield_checks":$shield,
+ "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)","
  "booted_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 JSON
 
