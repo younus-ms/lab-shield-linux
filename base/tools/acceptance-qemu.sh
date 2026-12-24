@@ -53,27 +53,30 @@ fi
 # picture of the screen, so a boot that prints nothing at all is diagnosable.
 MON="${LOG}.mon"
 mon() {
-	python3 - "$MON" "$1" <<'PY' 2>/dev/null || true
+	python3 - "$MON" "$1" <<'PY' || true
 import socket, sys, time
 path, cmd = sys.argv[1], sys.argv[2]
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.settimeout(5)
 try:
-    s.connect(path)
-    time.sleep(0.2)
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(4)
+    sock.connect(path)
+    time.sleep(0.15)
     try:
-        s.recv(65536)
+        sock.recv(65536)
     except OSError:
         pass
-    s.sendall((cmd + "\n").encode())
-    time.sleep(0.3)
+    sock.sendall((cmd + "\n").encode())
+    time.sleep(0.25)
+    data = b""
     try:
-        s.recv(65536)
+        data = sock.recv(65536)
     except OSError:
         pass
-    s.close()
-except OSError:
-    pass
+    sock.close()
+    text = data.decode("utf-8", "replace").replace("\r", " ").strip()
+    print("   monitor: %s -> %s" % (cmd, text[:300]))
+except OSError as exc:
+    print("   monitor: %s failed (%s)" % (cmd, exc))
 PY
 }
 
@@ -93,6 +96,7 @@ boot_with() {
 		-display none -vga std \
 		-serial "file:$LOG" \
 		-monitor "unix:$MON,server,nowait" \
+		-debugcon "file:$LOG.bios" -global isa-debugcon.iobase=0x402 \
 		-netdev user,id=net0 -device e1000,netdev=net0 \
 		-no-reboot >> "$LOG.qemu" 2>&1 &
 	local pid=$!
@@ -108,6 +112,7 @@ boot_with() {
 			return 1
 		fi
 		case "$waited" in
+			5) mon "info status" ; mon "info block" ;;
 			12) mon "screendump ${LOG%.log}-t12.ppm" ;;
 			15|20|30|45|60|90|150) mon "sendkey ret" ;;
 			180) mon "screendump ${LOG%.log}-t180.ppm" ;;
@@ -116,6 +121,7 @@ boot_with() {
 		waited=$((waited + 1))
 		if [ $((waited % 30)) -eq 0 ]; then
 			echo "== still booting after ${waited}s (accel=$accel)"
+			echo "   serial so far: $(tail -c 400 "$LOG" 2>/dev/null | tr '\n' '|' | tail -c 300)"
 		fi
 	done
 	mon "screendump ${LOG%.log}-timeout.ppm"
@@ -143,6 +149,8 @@ if [ -z "$LINE" ]; then
 	tail -60 "$LOG" >&2 || true
 	echo "---- last qemu lines ----" >&2
 	tail -20 "$LOG.qemu" >&2 || true
+	echo "---- firmware messages (seabios) ----" >&2
+	tail -30 "$LOG.bios" 2>/dev/null >&2 || echo "none" >&2
 	echo "---- screen pictures ----" >&2
 	ls -l "${LOG%.log}"*.ppm 2>/dev/null >&2 || echo "none captured" >&2
 	exit 1
