@@ -7,41 +7,50 @@
 # Calamares. So the live medium autologins as the live user, and only that.
 set -e
 
-mkdir -p /etc/lightdm/lightdm.conf.d
-cat > /etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf <<'EOF'
-[Seat:*]
-autologin-user=lab
-autologin-user-timeout=0
-autologin-session=xfce
-EOF
-
-# Debian's lightdm only autologins a user who is in the autologin group, and the
-# live user does not exist at build time: live-config creates it during boot.
-# The first attempt at this ran before the user existed and the greeter stayed
-# up, so the fix now waits for the user before giving up.
+# The live user is created at boot by live-config, so its name is not known
+# here. An earlier version of this hook assumed "lab" and the guest said so in
+# plain words: "the live user lab never appeared; the greeter will ask for a
+# password". The user is now found at boot instead of assumed.
 cat > /usr/local/sbin/labshield-autologin-fix <<'EOF'
 #!/bin/sh
-# Runs before lightdm: make sure the live user may log in without a password.
+# Runs before lightdm: find the live user, let it autologin, and say which one.
 set -u
+
+live_user() {
+	getent passwd | awk -F: '$3 >= 1000 && $3 < 65000 && $6 ~ /^\/home\// {print $1}' | head -1
+}
+
 groupadd -f autologin 2>/dev/null || true
 waited=0
-while [ "$waited" -lt 30 ]; do
-	if getent passwd lab >/dev/null 2>&1; then
-		usermod -aG autologin lab 2>/dev/null || true
-		echo "labshield: lab is in the autologin group (after ${waited}s)"
-		exit 0
-	fi
+user=""
+while [ "$waited" -lt 60 ]; do
+	user="$(live_user)"
+	[ -n "$user" ] && break
 	sleep 1
 	waited=$((waited + 1))
 done
-echo "labshield: the live user lab never appeared; the greeter will ask for a password" >&2
+
+if [ -z "$user" ]; then
+	echo "labshield: no live user appeared in 60s; the greeter will ask for a password" >&2
+	exit 0
+fi
+
+usermod -aG autologin "$user" 2>/dev/null || true
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf <<CONF
+[Seat:*]
+autologin-user=$user
+autologin-user-timeout=0
+autologin-session=xfce
+CONF
+echo "labshield: live user '$user' will autologin (found after ${waited}s)"
 exit 0
 EOF
 chmod 0755 /usr/local/sbin/labshield-autologin-fix
 
 cat > /etc/systemd/system/labshield-autologin.service <<'EOF'
 [Unit]
-Description=allow the live user to log in without a password
+Description=find the live user and let it log in without a password
 Before=lightdm.service
 After=systemd-user-sessions.service local-fs.target
 
@@ -59,5 +68,5 @@ EOF
 ln -sf /etc/systemd/system/labshield-autologin.service \
 	/etc/systemd/system/multi-user.target.wants/labshield-autologin.service
 
-echo "ok: live session autologins as lab, in the xfce session"
+echo "ok: the live session autologins as whichever user live-config creates"
 exit 0
