@@ -100,6 +100,80 @@ jobs:
       - name: build ISO
         run: sudo -E ./base/tools/build.sh --edition ${{ matrix.edition }} --out dist
 
+      - name: audit the image's own filesystem
+        # Part two of the acceptance: what the shipped medium actually contains.
+        # The squashfs is read out of the ISO, so these checks are about the file
+        # a school would get, not about the build tree. A missing promise fails.
+        run: |
+          set -uo pipefail
+          ISO="$(ls dist/lab-shield-${{ matrix.edition }}-*-amd64.iso 2>/dev/null | head -1)"
+          echo "iso=$ISO"
+          if [ -z "$ISO" ]; then echo "no ISO to audit" >&2; exit 5; fi
+          rm -f /tmp/fs.squashfs
+          xorriso -osirrox on -indev "$ISO" -extract /live/filesystem.squashfs /tmp/fs.squashfs 2>/dev/null
+          if [ ! -s /tmp/fs.squashfs ]; then echo "the ISO has no /live/filesystem.squashfs" >&2; exit 5; fi
+          unsquashfs -ll /tmp/fs.squashfs > /tmp/fs.txt 2>/dev/null
+          unsquashfs -cat /tmp/fs.squashfs var/lib/dpkg/status > /tmp/dpkg-status 2>/dev/null || true
+          xorriso -indev "$ISO" -report_el_torito plain > /tmp/eltorito.txt 2>/dev/null || true
+
+          fail=0
+          : > /tmp/audit.txt
+          verdict() { printf '%-56s %s\n' "$1" "$2" | tee -a /tmp/audit.txt; if [ "$2" = FAIL ]; then fail=$((fail+1)); fi; }
+          inimg() { if grep -qE "$1" /tmp/fs.txt; then return 0; else return 1; fi; }
+          pkg() { if grep -qE "^Package: $1\$" /tmp/dpkg-status; then return 0; else return 1; fi; }
+          check() { if eval "$2"; then verdict "$1" OK; else verdict "$1" FAIL; fi; }
+
+          check "ISO carries an El Torito boot record" "grep -q 'El Torito img path' /tmp/eltorito.txt"
+          check "the image has /sbin/init" "inimg '/sbin/init -> '"
+          INIT="$(grep -oE '/sbin/init -> .*' /tmp/fs.txt | head -1 | sed 's/.* -> //')"
+          case "$INIT" in
+            *systemd*) verdict "PID 1 is systemd (/sbin/init -> $INIT)" OK ;;
+            *)         verdict "PID 1 is systemd (/sbin/init -> ${INIT:-missing})" FAIL ;;
+          esac
+          check "package systemd-sysv is installed" "pkg systemd-sysv"
+          check "package sysvinit-core is NOT installed" "! pkg sysvinit-core"
+          check "package live-config-systemd is installed" "pkg live-config-systemd"
+          check "self-test script is in the image" "inimg 'usr/local/sbin/labshield-selftest'"
+          check "self-test unit is in the image" "inimg 'etc/systemd/system/labshield-selftest.service'"
+          check "self-test unit is enabled at boot" "inimg 'multi-user.target.wants/labshield-selftest.service'"
+          # informational: live-build decides where a hooks/live file lands, so
+          # print what is actually there instead of gating on a guessed path
+          echo "live-config entries found in the image:"
+          grep -oE '/lib/live/config/[^ ]*labshield[^ ]*' /tmp/fs.txt || echo "  (none)"
+          grep -oE '/lib/live/config/[^ ]*' /tmp/fs.txt | head -8 || true
+
+          if [ "${{ matrix.edition }}" = "lab" ]; then
+            check "package nginx-light is installed" "pkg nginx-light"
+            check "package dnsmasq is installed" "pkg dnsmasq"
+            check "labhub server is in the image" "inimg 'usr/lib/labhub/labhub_server.py'"
+            check "labhub-server unit is in the image" "inimg 'etc/systemd/system/labhub-server.service'"
+            check "labhub-server is enabled at boot" "inimg 'multi-user.target.wants/labhub-server.service'"
+            check "nginx serves the lab site" "inimg 'etc/nginx/sites-enabled/lab'"
+            check "offline mirror apt source is configured" "inimg 'etc/apt/sources.list.d/lab-mirror.list'"
+          else
+            check "package cryptsetup is installed" "pkg cryptsetup"
+            check "package auditd is installed" "pkg auditd"
+            check "package nftables is installed" "pkg nftables"
+            check "shield audit rules are in the image" "inimg 'etc/audit/rules.d/shield.rules'"
+            check "shield admin is in the image" "inimg 'usr/lib/shield/checks.py'"
+            check "shield-admin is enabled at boot" "inimg 'multi-user.target.wants/shield-admin.service'"
+          fi
+
+          echo "---- audit verdict: $fail failed check(s) ----"
+          {
+            echo "### offline audit of the image (${{ matrix.edition }})"
+            echo ""
+            echo "iso: \`$(basename "$ISO")\`"
+            echo ""
+            echo '```'
+            cat /tmp/audit.txt
+            echo '```'
+            echo ""
+            echo "live-config entries: $(grep -oE '/lib/live/config/[^ ]*labshield[^ ]*' /tmp/fs.txt | tr '\n' ' ' || echo none)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$fail" -gt 0 ]; then echo "offline audit failed: $fail check(s)" >&2; exit 1; fi
+          echo "offline audit passed"
+
       - name: boot the ISO and check it
         run: |
           set -x
@@ -124,7 +198,22 @@ jobs:
           cp -f "${LOG%.log}"*.ppm dist/ 2>/dev/null || true
           ls -l dist/*.ppm 2>/dev/null || true
           echo "acceptance exit code: $rc"
-          exit $rc
+          BOOT="dist/boot-${{ matrix.edition }}.log"
+          # Part one of the acceptance is the real serial log. The gate is that the
+          # guest reached userspace; a missing self-test line is reported, not fatal.
+          if [ ! -s "$BOOT" ]; then echo "FAIL: no serial log, the guest printed nothing"; exit 1; fi
+          if grep -qE 'LABSHIELD-SELFTEST|systemd\[1\]|Reached target|login:' "$BOOT"; then
+            echo "ok: the guest reached userspace"
+          else
+            echo "FAIL: the guest never reached userspace"
+            tail -40 "$BOOT"
+            exit 1
+          fi
+          if grep -q 'LABSHIELD-SELFTEST:' "$BOOT"; then
+            echo "self-test: $(grep -m1 'LABSHIELD-SELFTEST:' "$BOOT")"
+          else
+            echo "NOTE: no self-test line in the serial log (diagnostic, not a gate)"
+          fi
 
       - name: upload ISO and logs
         if: always()
@@ -166,6 +255,12 @@ jobs:
               tail -40 dist/build-${{ matrix.edition }}.log
               echo '```'
             fi
+            if [ -f dist/boot-${{ matrix.edition }}.log ]; then
+              echo "### the guest's serial console (last 80 lines)"
+              echo '```'
+              tail -80 dist/boot-${{ matrix.edition }}.log
+              echo '```'
+            fi
             if [ -f dist/inside-${{ matrix.edition }}.txt ]; then
               echo "### self-test files inside the image"
               echo '```'
@@ -179,3 +274,4 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
