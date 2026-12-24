@@ -8,6 +8,14 @@ lightdm-gtk-greeter
 mousepad
 xfce4-power-manager
 xfce4-screenshooter
+# The X server itself. The build turns apt recommends off, and with them off
+# xfce4 does not drag in an X server, so lightdm had nothing to start and the
+# screen stayed black. Named explicitly so the desktop cannot go missing again.
+xserver-xorg
+xserver-xorg-video-vesa
+xserver-xorg-video-fbdev
+xserver-xorg-input-libinput
+dbus-x11
 # A lab machine without a browser is not usable for the rest of the course, and
 # the lab manager and the «درع» panel are both web pages served by this machine.
 # Firefox ESR is the browser Debian supports for a stable release, and the
