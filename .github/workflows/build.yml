@@ -160,6 +160,12 @@ jobs:
               cat dist/build-info-${{ matrix.edition }}.json
             fi
             echo ""
+            if [ -f dist/build-${{ matrix.edition }}.log ]; then
+              echo "### last 40 lines of the live-build log"
+              echo '```'
+              tail -40 dist/build-${{ matrix.edition }}.log
+              echo '```'
+            fi
             if [ -f dist/structure-${{ matrix.edition }}.txt ]; then
               echo "### ISO structure"
               echo '```'
