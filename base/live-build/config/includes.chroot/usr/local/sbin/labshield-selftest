@@ -1,0 +1,105 @@
+#!/bin/sh
+# Runs inside the live session at boot, as root.
+#
+# It writes one machine-readable line to the serial console so a build runner
+# can prove the image booted and works, then optionally powers off. Nothing
+# here is a claim about hardware we have not seen: it reports what this boot
+# actually measured.
+# Runs only when the boot parameters ask for it. The image's own boot menu asks
+# for it; an installed system does not, so nobody pays this cost at every boot.
+[ -e /run/labshield-selftest.done ] && exit 0
+grep -q "labshield.selftest=1" /proc/cmdline 2>/dev/null || exit 0
+: > /run/labshield-selftest.done
+set -u
+
+# one-line, quote-safe value for the JSON written below
+oneline() { printf '%s' "${1:-}" | tr '\n' ' ' | sed 's/"/\\"/g'; }
+
+echo "LABSHIELD-SELFTEST-START" > /dev/ttyS0 2>/dev/null || true
+
+# live-config runs this early; give systemd time to finish starting the services
+# this test asks about, so "inactive" means inactive and not "not yet".
+# $1 = systemd unit, $2 = process name to look for when systemd is not running
+wait_service() {
+	i=0
+	s=unknown
+	while [ "$i" -lt 90 ]; do
+		if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+			s=$(systemctl is-active "$1" 2>/dev/null)
+			[ "$s" = "active" ] && break
+		elif pgrep -f "$2" >/dev/null 2>&1; then
+			s=active
+			break
+		else
+			s=inactive
+		fi
+		sleep 2
+		i=$((i + 2))
+	done
+	[ -n "$s" ] || s=unknown
+	echo "$s"
+}
+
+OUT=/run/labshield-selftest.json
+EDITION=$(sed -n 's/.*labshield.edition=\([a-z]*\).*/\1/p' /proc/cmdline)
+[ -n "$EDITION" ] || EDITION=$(cat /etc/labshield/edition 2>/dev/null || echo lab)
+
+mem_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+lang=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | head -1 | tr -d '"')
+[ -n "$lang" ] || lang=$(locale 2>/dev/null | sed -n 's/^LANG=//p' | tr -d '"')
+font=$(fc-match -f '%{family}' 'Noto Naskh Arabic' 2>/dev/null)
+installer=no; command -v calamares >/dev/null 2>&1 && installer=yes
+
+labhub=skip; mirror=skip; shield=skip; encryption=skip; auditd=skip; firewall=skip
+if [ "$EDITION" = "lab" ]; then
+	labhub=$(wait_service labhub-server.service labhub-server)
+	if [ -d /srv/lab-mirror/dists ]; then
+		if apt-get -o Dir::State=/run/aptcheck -o Dir::Cache=/run/aptcheck/cache \
+			-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/lab-mirror.list \
+			-o Dir::Etc::sourceparts=- -o Dir::Log=- update >/tmp/apt.log 2>&1; then
+			mirror=ok
+		else
+			mirror="failed: $(tail -2 /tmp/apt.log | tr '\n' ' ')"
+		fi
+	else
+		mirror="no mirror at /srv/lab-mirror"
+	fi
+fi
+
+if [ "$EDITION" = "shield" ]; then
+	auditd=$(wait_service auditd.service auditd)
+	firewall=$(nft list ruleset 2>/dev/null | grep -c "chain input" || true)
+	[ -n "$firewall" ] || firewall=0
+	# real encryption test: format and open a throwaway LUKS container
+	dd if=/dev/zero of=/run/luks-test.img bs=1M count=32 status=none 2>/dev/null
+	if echo -n "selftest-passphrase" | cryptsetup luksFormat --batch-mode --key-file - /run/luks-test.img >/dev/null 2>&1; then
+		if echo -n "selftest-passphrase" | cryptsetup open --key-file - /run/luks-test.img luks-test >/dev/null 2>&1; then
+			encryption=ok
+			cryptsetup close luks-test >/dev/null 2>&1 || true
+		else
+			encryption="luksFormat ok, open failed"
+		fi
+	else
+		encryption="luksFormat failed"
+	fi
+	rm -f /run/luks-test.img
+	shield=$(python3 /usr/lib/shield/checks.py --root / --json 2>/dev/null | \
+		python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(d["summary"]))' 2>/dev/null || echo '{}')
+fi
+
+[ -n "$shield" ] || shield='{}'
+cat > "$OUT" <<JSON
+{"edition":"$EDITION","mem_total_mb":$((mem_kb/1024)),"locale":"$(oneline "$lang")","font":"$(oneline "$font")",
+ "installer":$([ "$installer" = yes ] && echo true || echo false),
+ "labhub":"$(oneline "$labhub")","mirror":"$(oneline "$mirror")","encryption":"$(oneline "$encryption")",
+ "auditd":"$(oneline "$auditd")","firewall_chains":"$(oneline "$firewall")","shield_checks":$shield,
+ "booted_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+JSON
+
+echo "LABSHIELD-SELFTEST: $(cat "$OUT" | tr -d '\n')" > /dev/ttyS0 2>/dev/null || true
+echo "LABSHIELD-SELFTEST: $(cat "$OUT" | tr -d '\n')"
+
+if grep -q "labshield.autopoweroff=1" /proc/cmdline; then
+	sleep 2
+	systemctl poweroff -i || poweroff -f
+fi
