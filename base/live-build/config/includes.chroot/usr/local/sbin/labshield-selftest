@@ -53,7 +53,7 @@ lang=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | head -1 | tr -d '"
 font=$(fc-match -f '%{family}' 'Noto Naskh Arabic' 2>/dev/null)
 installer=no; command -v calamares >/dev/null 2>&1 && installer=yes
 
-labhub=skip; mirror=skip; shield=skip; encryption=skip; auditd=skip; firewall=skip
+labhub=skip; mirror=skip; shield='{}'; encryption=skip; auditd=skip; firewall=skip
 if [ "$EDITION" = "lab" ]; then
 	labhub=$(wait_service labhub-server.service labhub-server)
 	if [ -d /srv/lab-mirror/dists ]; then
@@ -96,7 +96,7 @@ cat > "$OUT" <<JSON
  "installer":$([ "$installer" = yes ] && echo true || echo false),
  "labhub":"$(oneline "$labhub")","mirror":"$(oneline "$mirror")","encryption":"$(oneline "$encryption")",
  "auditd":"$(oneline "$auditd")","firewall_chains":"$(oneline "$firewall")","shield_checks":$shield,
- "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)","
+ "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)",
  "booted_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 JSON
 
@@ -107,3 +107,4 @@ if grep -q "labshield.autopoweroff=1" /proc/cmdline; then
 	sleep 2
 	systemctl poweroff -i || poweroff -f
 fi
+
