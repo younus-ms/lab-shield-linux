@@ -164,6 +164,17 @@ cp "$ISO" "$TARGET"
 # cannot boot. Install isolinux here and build the image explicitly. This is a
 # workaround for the build host, not a preference: it only runs when the image
 # live-build produced has no boot record.
+# an image is bootable only when it carries a real El Torito boot image, not
+# just the words "El Torito" somewhere in xorriso's notes
+has_boot_record() {
+	local out
+	out=$(xorriso -indev "$1" -report_el_torito plain 2>/dev/null || true)
+	case "$out" in
+		*"El Torito img path"*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
 BINDIR="$WORK/binary"
 REBUILT=0
 if ! has_boot_record "$TARGET"; then
