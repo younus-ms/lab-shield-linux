@@ -10,6 +10,7 @@
 
 case "$1" in
 	start|restart|"")
+		echo "LABSHIELD-SELFTEST-INIT" > /dev/ttyS0 2>/dev/null || true
 		/bin/sh /usr/local/sbin/labshield-selftest
 		;;
 	*)
