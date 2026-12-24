@@ -35,6 +35,57 @@ exec /usr/bin/python3 /usr/lib/shield/audit_export.py verify "$@"
 WRAP
 chmod 0755 /usr/local/bin/shield-verify
 
+echo "== sysvinit script for the admin panel"
+# The live image boots with sysvinit, not systemd, so the unit alone is not
+# enough; this script also runs under systemd through its sysv generator.
+cat > /etc/init.d/shield-admin <<'INIT'
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          shield-admin
+# Required-Start:    $local_fs $remote_fs
+# Required-Stop:     $local_fs $remote_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Shield admin panel, local only
+### END INIT INFO
+DAEMON=/usr/lib/shield/shield_admin.py
+DATA=/var/lib/shield
+PIDFILE=/run/shield-admin.pid
+case "$1" in
+	start)
+		printf 'Starting shield-admin: '
+		mkdir -p "$DATA" 2>/dev/null || true
+		start-stop-daemon --start --quiet --background --make-pidfile \
+			--pidfile "$PIDFILE" --exec /usr/bin/python3 -- \
+			"$DAEMON" --listen 127.0.0.1 --port 8100 --data "$DATA" --root /
+		echo 'shield-admin.'
+		;;
+	stop)
+		printf 'Stopping shield-admin: '
+		start-stop-daemon --stop --quiet --retry TERM/5/KILL/5 \
+			--pidfile "$PIDFILE" --remove-pidfile || true
+		echo 'shield-admin.'
+		;;
+	restart|force-reload)
+		"$0" stop
+		sleep 1
+		"$0" start
+		;;
+	status)
+		start-stop-daemon --status --pidfile "$PIDFILE" && echo running || echo stopped
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart|status}"
+		exit 2
+		;;
+esac
+exit 0
+INIT
+chmod 0755 /etc/init.d/shield-admin
+mkdir -p /etc/rc2.d
+ln -sf ../init.d/shield-admin /etc/rc2.d/S90shield-admin
+echo "ok: shield-admin has an init script"
+
 cat > /etc/labshield/admin-panel.txt <<'TEXT'
 لوحة درع تعمل على المنفذ 8100 من نفس الجهاز فقط:
     http://127.0.0.1:8100
