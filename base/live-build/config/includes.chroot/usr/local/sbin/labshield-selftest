@@ -5,17 +5,20 @@
 # can prove the image booted and works, then optionally powers off. Nothing
 # here is a claim about hardware we have not seen: it reports what this boot
 # actually measured.
-# Only in a live session: live-boot creates /lib/live/mount. An installed system
-# does not have it, so a school machine does not pay this cost at every boot.
-[ -d /lib/live/mount ] || [ -n "${LABSHIELD_FORCE_SELFTEST:-}" ] || exit 0
+echo "LABSHIELD-SELFTEST-START" > /dev/ttyS0 2>/dev/null || true
+# Only in a live session: live-boot mounts the medium at /run/live in bookworm
+# and at /lib/live/mount in older versions. An installed system has neither, so
+# a school machine does not pay this cost at every boot.
+if [ ! -d /run/live ] && [ ! -d /lib/live/mount ] && [ -z "${LABSHIELD_FORCE_SELFTEST:-}" ]; then
+	echo "LABSHIELD-SELFTEST-SKIP not a live session" > /dev/ttyS0 2>/dev/null || true
+	exit 0
+fi
 [ -e /run/labshield-selftest.done ] && exit 0
 : > /run/labshield-selftest.done
 set -u
 
 # one-line, quote-safe value for the JSON written below
 oneline() { printf '%s' "${1:-}" | tr '\n' ' ' | sed 's/"/\\"/g'; }
-
-echo "LABSHIELD-SELFTEST-START" > /dev/ttyS0 2>/dev/null || true
 
 # live-config runs this early; give systemd time to finish starting the services
 # this test asks about, so "inactive" means inactive and not "not yet".
