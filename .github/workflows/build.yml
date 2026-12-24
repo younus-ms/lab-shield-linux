@@ -159,4 +159,11 @@ jobs:
             if [ -f dist/build-info-${{ matrix.edition }}.json ]; then
               cat dist/build-info-${{ matrix.edition }}.json
             fi
+            echo ""
+            if [ -f dist/structure-${{ matrix.edition }}.txt ]; then
+              echo "### ISO structure"
+              echo '```'
+              head -40 dist/structure-${{ matrix.edition }}.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
