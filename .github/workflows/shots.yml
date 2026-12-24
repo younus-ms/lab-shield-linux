@@ -17,6 +17,12 @@ on:
         default: "both"
         type: choice
         options: [lab, shield, both]
+      display:
+        description: "which display path to try: std vga, safe graphics, virtio, or all three"
+        required: true
+        default: "std"
+        type: choice
+        options: [std, safe, virtio, all]
 
 permissions:
   contents: write
@@ -46,15 +52,27 @@ jobs:
           set -e
           find dist -name '*.iso' | sort
           mkdir -p shots
+          : > shots/capture.log
           case "${{ inputs.edition }}" in
             both) EDITIONS="lab shield" ;;
             *) EDITIONS="${{ inputs.edition }}" ;;
+          esac
+          case "${{ inputs.display }}" in
+            all) MODES="std safe virtio" ;;
+            *) MODES="${{ inputs.display }}" ;;
           esac
           for ed in $EDITIONS; do
             ISO="$(find dist -name "lab-shield-$ed-*.iso" | head -1)"
             echo "== $ed iso: $ISO"
             if [ -z "$ISO" ]; then echo "no ISO for $ed" >&2; continue; fi
-            bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 300 || true
+            for mode in $MODES; do
+              echo "== $ed, display $mode" | tee -a shots/capture.log
+              case "$mode" in
+                safe)   bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 240 --vga std --safe --tag safe ;;
+                virtio) bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 240 --vga virtio --tag virtio ;;
+                *)      bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 240 --vga std --tag std ;;
+              esac 2>&1 | tee -a shots/capture.log || true
+            done
           done
           ls -l shots || true
 
@@ -78,13 +96,9 @@ jobs:
             echo ""
             echo "kept frames: $(ls shots/*.b64 2>/dev/null | wc -l)"
             echo ""
-            echo "serial tail, lab:"
+            echo "### what the capture run printed, including what the guest said about its display"
             echo '```'
-            tail -25 shots/lab-serial.log 2>/dev/null || echo none
-            echo '```'
-            echo "serial tail, shield:"
-            echo '```'
-            tail -25 shots/shield-serial.log 2>/dev/null || echo none
+            tail -120 shots/capture.log 2>/dev/null || echo none
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
