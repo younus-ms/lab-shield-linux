@@ -159,42 +159,65 @@ STAMP=$(date -u +%Y%m%d)
 TARGET="$OUT/lab-shield-$EDITION-$VERSION-$STAMP-amd64.iso"
 cp "$ISO" "$TARGET"
 
-# live-build's ISO stage has not been putting a boot record in the image on this
-# runner, so check for one and, when it is missing, build the image again here
-# from live-build's own binary tree with an explicit isolinux boot image.
-has_boot_record() {
-	xorriso -indev "$1" -report_el_torito plain 2>/dev/null | grep -q "El Torito img path"
-}
-
+# live-build is not installing a bootloader on this runner: the image it
+# produces holds /live/* only, with no isolinux and no El Torito record, so it
+# cannot boot. Install isolinux here and build the image explicitly. This is a
+# workaround for the build host, not a preference: it only runs when the image
+# live-build produced has no boot record.
 BINDIR="$WORK/binary"
+REBUILT=0
 if ! has_boot_record "$TARGET"; then
-	echo "== the image has no boot record; looking at live-build's binary tree"
-	ls -l "$BINDIR" 2>/dev/null | head -20 || echo "no $BINDIR"
-	ISOBOOT=""
-	if [ -f "$BINDIR/isolinux/isolinux.bin" ]; then
-		ISOBOOT="isolinux/isolinux.bin"
-	elif [ -f "$BINDIR/boot/isolinux/isolinux.bin" ]; then
-		ISOBOOT="boot/isolinux/isolinux.bin"
+	echo "== live-build's image has no boot record; building the image here instead"
+	echo "== bootloader settings live-build recorded:"
+	grep -iE "bootloader|bootappend" "$WORK/config/binary" 2>/dev/null || echo "(none)"
+	ISOBOOT="isolinux/isolinux.bin"
+	BOOTDIR="$BINDIR/isolinux"
+	mkdir -p "$BOOTDIR"
+	if [ -f /usr/lib/ISOLINUX/isolinux.bin ]; then
+		cp -f /usr/lib/ISOLINUX/isolinux.bin "$BOOTDIR/"
+	else
+		echo "WARNING: /usr/lib/ISOLINUX/isolinux.bin is missing; install the isolinux package" >&2
 	fi
-	echo "== isolinux boot image: ${ISOBOOT:-NOT FOUND}"
-	if [ -n "$ISOBOOT" ]; then
-		MBR=""
-		for c in /usr/lib/ISOLINUX/isohdpfx.bin /usr/lib/syslinux/mbr/isohdpfx.bin; do
-			[ -f "$c" ] && MBR="$c" && break
-		done
-		CATDIR=$(dirname "$ISOBOOT")
-		if xorriso -as mkisofs -r -J -joliet-long -l \
-				${MBR:+-isohybrid-mbr "$MBR"} \
-				-b "$ISOBOOT" -c "$CATDIR/boot.cat" -no-emul-boot \
-				-boot-load-size 4 -boot-info-table \
-				-o "$TARGET.rebuilt" "$BINDIR" > "$OUT/rebuild-$EDITION.log" 2>&1; then
-			mv "$TARGET.rebuilt" "$TARGET"
-			echo "ok: rebuilt the image with an explicit boot record"
-		else
-			echo "WARNING: the rebuild failed; see $OUT/rebuild-$EDITION.log" >&2
-			tail -20 "$OUT/rebuild-$EDITION.log" >&2 || true
-			rm -f "$TARGET.rebuilt"
-		fi
+	cp -f /usr/lib/syslinux/modules/bios/*.c32 "$BOOTDIR/" 2>/dev/null || true
+	[ -f /usr/lib/syslinux/modules/bios/ldlinux.c32 ] || echo "WARNING: no c32 modules copied" >&2
+	cat > "$BOOTDIR/isolinux.cfg" <<EOF
+ui menu.c32
+menu title Lab and Shield Linux - ${EDITION_LABEL} ${VERSION}
+menu color title 1;37;44 #c0ffffff #00000000 std
+prompt 0
+timeout 50
+default live
+
+label live
+	menu label ^Start ${EDITION_LABEL} ${VERSION}
+	kernel /live/vmlinuz
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}
+
+label live-safe
+	menu label ^Safe mode (no kernel mode setting)
+	kernel /live/vmlinuz
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}
+EOF
+	echo "== isolinux.cfg written:"
+	cat "$BOOTDIR/isolinux.cfg"
+	MBR=""
+	for c in /usr/lib/ISOLINUX/isohdpfx.bin /usr/lib/syslinux/mbr/isohdpfx.bin; do
+		[ -f "$c" ] && MBR="$c" && break
+	done
+	echo "== isohybrid MBR: ${MBR:-none}"
+	if xorriso -as mkisofs -r -J -joliet-long -l \
+			${MBR:+-isohybrid-mbr "$MBR"} \
+			-V "$(echo "$EDITION_LABEL" | tr '[:lower:]' '[:upper:]')" \
+			-b "$ISOBOOT" -c isolinux/boot.cat -no-emul-boot \
+			-boot-load-size 4 -boot-info-table \
+			-o "$TARGET.rebuilt" "$BINDIR" > "$OUT/rebuild-$EDITION.log" 2>&1; then
+		mv "$TARGET.rebuilt" "$TARGET"
+		REBUILT=1
+		echo "ok: built the image with isolinux and an El Torito boot record"
+	else
+		echo "WARNING: the rebuild failed; see $OUT/rebuild-$EDITION.log" >&2
+		tail -20 "$OUT/rebuild-$EDITION.log" >&2 || true
+		rm -f "$TARGET.rebuilt"
 	fi
 fi
 
@@ -204,6 +227,7 @@ fi
 # entry after five seconds, and keep the original in the log.
 TMPD=$(mktemp -d)
 for cfg in /isolinux/isolinux.cfg /boot/isolinux/isolinux.cfg; do
+	[ "$REBUILT" -eq 1 ] && break
 	if xorriso -osirrox on -indev "$TARGET" -extract "$cfg" "$TMPD/isolinux.cfg" >/dev/null 2>&1; then
 		echo "== $cfg in the image:"
 		cat "$TMPD/isolinux.cfg"
