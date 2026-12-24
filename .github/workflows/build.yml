@@ -65,6 +65,9 @@ jobs:
 
   build:
     needs: lint
+    # The screenshot step publishes its frames to a per-edition branch.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       # "lab" is the default so a push spends the fewest minutes; choosing
@@ -283,8 +286,46 @@ jobs:
             echo "NOTE: no self-test line in the serial log (diagnostic, not a gate)"
           fi
 
+      - name: photograph the guest's screen
+        if: always()
+        run: |
+          set -e
+          sudo apt-get install -y --no-install-recommends netpbm || true
+          ISO="$(ls dist/lab-shield-${{ matrix.edition }}-*-amd64.iso 2>/dev/null | head -1)"
+          echo "iso=$ISO"
+          [ -n "$ISO" ] || { echo "no ISO to photograph"; exit 0; }
+          mkdir -p shots
+          bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} --out shots --timeout 240 || true
+          python3 base/tools/frame-report.py shots || true
+          echo "kept: $(ls shots/*.b64 2>/dev/null | wc -l)"
+          {
+            echo "### screenshots of the guest's screen (${{ matrix.edition }})"
+            echo ""
+            if [ -f shots/index.json ]; then echo '```'; cat shots/index.json; echo '```'; fi
+            echo ""
+            echo "what the guest said about its display:"
+            echo '```'
+            grep -inE 'lightdm|xfce|Xorg|labshield:' shots/${{ matrix.edition }}-serial.log 2>/dev/null | tail -30 || echo "nothing"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: publish the frames
+        if: always()
+        run: |
+          set -e
+          if [ -z "$(ls shots/*.b64 2>/dev/null)" ]; then echo "no usable frame"; exit 0; fi
+          git config user.name "lab-shield build"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B shots-${{ matrix.edition }}
+          git add -f shots/*.b64 shots/index.json
+          git commit -m "shots: ${{ matrix.edition }} run $GITHUB_RUN_ID"
+          git push -f origin shots-${{ matrix.edition }}
+
       - name: upload ISO and logs
         if: always()
+        # The ISO is a nice-to-have next to the evidence in the summary: if the
+        # account's artifact storage is full, the run still counts.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: lab-shield-${{ matrix.edition }}
