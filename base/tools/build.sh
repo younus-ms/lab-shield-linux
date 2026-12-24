@@ -190,6 +190,20 @@ if ! has_boot_record "$TARGET"; then
 		echo "WARNING: /usr/lib/ISOLINUX/isolinux.bin is missing; install the isolinux package" >&2
 	fi
 	cp -f /usr/lib/syslinux/modules/bios/*.c32 "$BOOTDIR/" 2>/dev/null || true
+	# isolinux cannot follow the symlinks live-build leaves in /live, so give it
+	# real files under the names the boot menu uses
+	echo "== /live before naming the kernel:"
+	ls -l "$BINDIR/live" | head -12
+	KV=$(ls "$BINDIR/live/vmlinuz-"* 2>/dev/null | head -1)
+	KI=$(ls "$BINDIR/live/initrd.img-"* 2>/dev/null | head -1)
+	if [ -n "$KV" ] && [ -n "$KI" ]; then
+		rm -f "$BINDIR/live/vmlinuz" "$BINDIR/live/initrd.img"
+		cp -fL "$KV" "$BINDIR/live/vmlinuz"
+		cp -fL "$KI" "$BINDIR/live/initrd.img"
+		echo "ok: /live/vmlinuz and /live/initrd.img are real files now"
+	else
+		echo "WARNING: no versioned kernel or initrd found in $BINDIR/live" >&2
+	fi
 	[ -f /usr/lib/syslinux/modules/bios/ldlinux.c32 ] || echo "WARNING: no c32 modules copied" >&2
 	cat > "$BOOTDIR/isolinux.cfg" <<EOF
 serial 0 115200
