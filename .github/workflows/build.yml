@@ -450,7 +450,7 @@ jobs:
             ISO="$(ls dist/lab-shield-$ed/*.iso 2>/dev/null | head -1)"
             echo "== $ed iso: $ISO"
             if [ -z "$ISO" ]; then echo "no ISO for $ed" >&2; continue; fi
-            ./base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 300 || true
+            bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 300 || true
           done
           ls -l shots
 
