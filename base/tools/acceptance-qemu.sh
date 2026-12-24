@@ -163,7 +163,12 @@ echo "$JSON" > "${LOG%.log}.json"
 python3 - "$JSON" "$EDITION" "$MEMORY" "$REPORT" <<'CHECK'
 import json, sys
 raw, edition, memory, report = sys.argv[1:5]
-data = json.loads(raw)
+try:
+    data = json.loads(raw)
+except ValueError as exc:
+    sys.stderr.write("FAIL: the self-test line is not valid JSON (%s)\n" % exc)
+    sys.stderr.write("line was: %s\n" % raw[:600])
+    sys.exit(3)
 memory = int(memory)
 problems = []
 if data.get("edition") != edition:
@@ -210,3 +215,4 @@ if report:
 print(json.dumps(result, ensure_ascii=False, indent=1))
 sys.exit(0 if not problems else 1)
 CHECK
+
