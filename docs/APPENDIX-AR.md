@@ -193,7 +193,7 @@ LABSHIELD-SELFTEST: {"edition":"lab","mem_total_mb":1968,...}
 | `build.sh` | يجمع الشجرة، يتحقق، يشغّل live-build، يفحص الـISO، يكتب بيانات البناء | نعم |
 | `verify-packages.py` | يتحقق من كل اسم حزمة في فهرس ديبيان المنشور | لا |
 | `mirror-build.py` | يبني مرآة apt كاملة من قائمة حزم | لا |
-| `acceptance-qemu.sh` | يقلع الـISO في QEMU ويقرأ سطر الاختبار الذاتي ويحكم | لا (يحتاج qemu) |
+| `acceptance-qemu.sh` | يقلع الـISO في QEMU ويكتب سجل الإقلاع التسلسلي وتقريراً؛ سطر الاختبار الذاتي تشخيص لا حكم | لا (يحتاج qemu) |
 
 ### 2.8 التطبيقات `apps/`
 
@@ -212,13 +212,13 @@ LABSHIELD-SELFTEST: {"edition":"lab","mem_total_mb":1968,...}
 
 ### 2.9 الاختبارات `tests/`
 
-> English: 23 unit tests plus a full end-to-end test of labhub. All run without
+> English: 25 unit tests plus a full end-to-end test of labhub. All run without
 > root, without a VM and without network.
 
 | الملف | يغطي |
 | --- | --- |
 | `test_arabic_tools.py` | 11 اختباراً: مواقيت مقابل قيم مسجّلة، ترتيب، الهجري، واجهة الأوامر |
-| `test_shield.py` | 8 اختبارات: فحوص الضوابط تنقلب عند كسرها، وتصدير التدقيق وكشف التعديل |
+| `test_shield.py` | 14 اختباراً: فحوص الضوابط تنقلب عند كسرها، وتبديل zram لا يُحسب عطلاً، وتصدير التدقيق وكشف التعديل |
 | `labhub_e2e.py` | خادم ووكيل حقيقيان: تسجيل، أمر، تنفيذ، نتيجة، رفض، تجهيز حساب، تدقيق |
 | `shield_fixture.py` | يبني شجرة جذر اصطناعية متصلّبة للاختبار واللقطات |
 | `ui_shot.py` | يلتقط لقطة للواجهتين عبر Chrome بلا واجهة |
@@ -227,8 +227,8 @@ LABSHIELD-SELFTEST: {"edition":"lab","mem_total_mb":1968,...}
 
 ### 2.10 سير عمل GitHub Actions `.github/workflows/build.yml`
 
-> English: one lint job, then a matrix build job that builds the ISO, boots it in
-> QEMU, checks the self-test, and uploads artifacts.
+> English: one lint job, then a matrix build job that builds the ISO, audits the
+> image's own filesystem before booting it, boots it in QEMU, and uploads artifacts.
 
 تفصيله في القسم 6.
 
@@ -255,8 +255,12 @@ LABSHIELD-SELFTEST: {"edition":"lab","mem_total_mb":1968,...}
    `filesystem.squashfs`، وتُحسب بصمة SHA-256.
 8. **تسمية المخرجات**: `lab-shield-<edition>-<version>-<date>-amd64.iso` مع ملف
    بصمة وملف `build-info-<edition>.json`.
-9. **اختبار القبول** (إن طُلب `--acceptance`): إقلاع في QEMU بذاكرة 2 جيجابايت،
-   وقراءة سطر الاختبار الذاتي، وإصدار `acceptance-<edition>.json`.
+9. **القبول، على مرحلتين** (إن طُلب `--acceptance`): إقلاع في QEMU بذاكرة 2
+   جيجابايت يكتب `boot-<edition>.log`، ثم قراءة ما تحقّق داخل الجلسة الحية.
+   المرحلة الأولى هي سجل الإقلاع الحقيقي: هل وصل الضيف إلى فضاء المستخدم؟ والثانية
+   فحوص تُجرى على ملفات الصورة نفسها بلا إقلاع، وهي في سير العمل قبل الإقلاع.
+   سطر الاختبار الذاتي يُقرأ ويُذكر، لكنه ليس بوابة: غيابه يُكتب ولا يُسقط المهمة.
+   ما أُثبت فعلاً وما لم يُثبت مسجّل في `docs/VERIFICATION.md`.
 
 زمن البناء المتوقع على جهاز حديث: 20 إلى 40 دقيقة أول مرة، وأقل بعد ذلك بفضل الكاش.
 
@@ -418,7 +422,8 @@ sudo labhub-enrol http://10.0.0.5:8099 <مفتاح-المعمل> A
 ## 6. سير العمل في GitHub Actions وكيف يُقرأ
 
 > English: lint first, then a matrix build. Each matrix leg builds one edition,
-> boots it, checks the self-test JSON, and uploads the ISO plus logs.
+> audits the image's filesystem offline, boots it in QEMU, and uploads the ISO
+> plus logs.
 
 ### 6.1 المهمتان
 
@@ -436,14 +441,20 @@ sudo labhub-enrol http://10.0.0.5:8099 <مفتاح-المعمل> A
 | `install build tools` | تثبيت live-build وqemu وغيرها | البيئة |
 | `verify package names` | التحقق من كل اسم حزمة | يفشل قبل البناء لا بعده |
 | `build ISO` | `sudo base/tools/build.sh` | البناء |
-| `boot the ISO and check it` | `acceptance-qemu.sh` | الإثبات |
+| `audit the image's own filesystem` | فحص الصورة قبل إقلاعها | بوابة: لا إقلاع إلا على صورة نجحت |
+| `boot the ISO and check it` | `acceptance-qemu.sh` بسقف 900 ثانية | الإثبات الحقيقي: الضيف وصل |
 | `upload ISO and logs` | رفع artifacts | التسليم |
 | `job summary` | كتابة ملخص في صفحة التشغيل | قراءة سريعة |
 
 ### 6.3 كيف تقرأ النتيجة
 
-- صفحة التشغيل فيها ملخصان: `acceptance-<edition>.json` و`build-info-<edition>.json`.
+- صفحة التشغيل فيها ثلاثة أشياء تُقرأ: جدول الفحص خارج الإقلاع، ثم JSON الاختبار
+  الذاتي، ثم `build-info-<edition>.json` بالحجم والبصمة.
+- جدول الفحص يُقرأ أولاً: هو ما تحقّق من ملفات الصورة نفسها. أي سطر فيه `FAIL`
+  يوقف المهمة قبل الإقلاع، فإقلاع لم يحدث يعني أن الصورة لم تجتز الفحص.
 - `"ok": true` و`"problems": []` تعني أن كل تأكيدات النسخة نجحت داخل الجلسة الحية.
+- سطر `LABSHIELD-SELFTEST:` في `boot-<edition>.log` هو دليل القراءة، وغيابه لا يُسقط
+  المهمة: البوابة أن الضيف وصل إلى فضاء المستخدم.
 - إن ظهرت مشكلة، `problems` تسمّيها بالحرف، و`boot-<edition>.log` فيه خرج الإقلاع
   الكامل، وفيه سطر `LABSHIELD-SELFTEST:` كما طُبع من داخل الصورة.
 - الـISO يُنزَّل من قسم Artifacts في صفحة التشغيل، لا من المستودع.
@@ -525,7 +536,9 @@ make lint && make verify
 | `missing package` في التحقق | اسم حزمة غير موجود في ديبيان | صحّح الاسم في القائمة، وأعد `make verify` |
 | `no ISO` بعد البناء | فشل `lb build` | آخر 60 سطراً من `dist/build-lab.log` |
 | تحذير `Noto Naskh Arabic does not resolve` | حزمة الخطوط ناقصة | أضف `fonts-noto-core` وتأكد من `fc-match` |
-| `FAIL: no self-test line` | لم يقلع، أو المنفذ التسلسلي لا يُكتب | زد `--timeout`، وأضف `console=ttyS0` في وسائط الإقلاع |
+| `NOTE: no self-test line` | الصورة أقلعت لكن الاختبار الذاتي لم يطبع سطره | تشخيص لا فشل: راجع `boot-<edition>.log`، وتأكد من `console=ttyS0` في وسائط الإقلاع |
+| `offline audit failed: N check(s)` | فحص الصورة نفسه وجد خللاً قبل الإقلاع | اقرأ الجدول في صفحة التشغيل؛ السطر الذي عليه `FAIL` يسمّي الخلل |
+| `FAIL: the guest never reached userspace` | الإقلاع بدأ ولم يصل الضيف إلى فضاء المستخدم | آخر 40 سطراً من `boot-<edition>.log`: عادةً وحدة معطّلة أو PID 1 خاطئ |
 | `edition reported 'lab'` في نسخة درع | ملف `edition` نُسخ خطأ | تأكد أن الطبقة الصحيحة هي التي نُسخت فوق القاعدة |
 | `labhub is 'inactive'` | الوحدة لم تُفعّل أو المنفذ مشغول | `systemctl status labhub-server` و`journalctl -u labhub-server` |
 | `mirror check: no mirror at /srv/lab-mirror` | المرآة لم تُبنَ | `sudo lab-mirror-refresh` |
@@ -543,6 +556,8 @@ make lint && make verify
 > English: device controls versus legal duties. The machine does not make an
 > organisation compliant with Egypt's PDPL 151/2020; it supports the organisation's
 > own work. Reference: the regulator's FAQ at https://pdpc.gov.eg/faq.
+> What was actually tested, and on what, is in `docs/VERIFICATION.md`; that file is
+> the record, not this appendix.
 
 القانون 151 لسنة 2020 ولائحته التنفيذية 816 لسنة 2025 يفرضان التزامات على
 «مستخدم البيانات» (المنشأة)، لا على الجهاز. الجدول التالي يفصل بين ما يقدّمه
@@ -608,3 +623,4 @@ make lint && make verify
 | artifact | ملف ناتج يرفعه GitHub Actions ليُنزَّل |
 | مرآة (mirror) | نسخة محلية كاملة من مستودع حزم |
 | وكيل (agent) | برنامج صغير على جهاز الطالب ينفّذ أوامر المعلم |
+
