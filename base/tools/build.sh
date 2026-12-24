@@ -332,7 +332,12 @@ if [ -n "$SQUASHFS" ] && command -v unsquashfs >/dev/null 2>&1; then
 			MISSING=1
 		fi
 	done
-	[ "$MISSING" -eq 1 ] && echo "WARNING: the self-test is not fully inside the image" >&2
+	if [ "$MISSING" -eq 1 ]; then
+		echo "== BUILD FAILED: the self-test is not inside the image, so it can never run" >&2
+		echo "== everything matching labshield or calamares in the image:" >&2
+		cat "$OUT/inside-$EDITION.txt" >&2 || true
+		exit 7
+	fi
 else
 	echo "WARNING: cannot list the image filesystem (unsquashfs or squashfs missing)" >&2
 fi
