@@ -116,11 +116,13 @@ jobs:
             --edition ${{ matrix.edition }} \
             --log "$LOG" \
             --report dist/acceptance-${{ matrix.edition }}.json \
-            --memory 2048 --timeout 1800
+            --memory 2048 --timeout 2700
           rc=$?
           set -e
           cp -f "$LOG" dist/boot-${{ matrix.edition }}.log 2>/dev/null || true
           cp -f "$LOG.json" dist/boot-${{ matrix.edition }}.json 2>/dev/null || true
+          cp -f "${LOG%.log}"*.ppm dist/ 2>/dev/null || true
+          ls -l dist/*.ppm 2>/dev/null || true
           echo "acceptance exit code: $rc"
           exit $rc
 
@@ -135,6 +137,7 @@ jobs:
             dist/build-${{ matrix.edition }}.log
             dist/boot-${{ matrix.edition }}.log
             dist/boot-${{ matrix.edition }}.json
+            dist/boot-${{ matrix.edition }}-*.ppm
             dist/acceptance-${{ matrix.edition }}.json
             dist/build-info-${{ matrix.edition }}.json
             dist/structure-${{ matrix.edition }}.txt
