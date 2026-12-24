@@ -225,6 +225,18 @@ label live-safe
 	kernel /live/vmlinuz
 	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}
 EOF
+	# live-build's binary stage also skipped the live hooks, so put them where
+	# live-boot looks for them (/lib/live/config on the image)
+	if compgen -G "$WORK/config/hooks/live/*.hook.live" >/dev/null; then
+		mkdir -p "$BINDIR/lib/live/config"
+		for h in "$WORK"/config/hooks/live/*.hook.live; do
+			name=$(basename "$h" .hook.live)
+			install -m 0755 "$h" "$BINDIR/lib/live/config/$name"
+			echo "  live hook: $name"
+		done
+	else
+		echo "WARNING: no live hooks found in $WORK/config/hooks/live" >&2
+	fi
 	echo "== isolinux.cfg written:"
 	cat "$BOOTDIR/isolinux.cfg"
 	MBR=""
