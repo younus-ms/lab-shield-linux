@@ -192,6 +192,8 @@ if ! has_boot_record "$TARGET"; then
 	cp -f /usr/lib/syslinux/modules/bios/*.c32 "$BOOTDIR/" 2>/dev/null || true
 	[ -f /usr/lib/syslinux/modules/bios/ldlinux.c32 ] || echo "WARNING: no c32 modules copied" >&2
 	cat > "$BOOTDIR/isolinux.cfg" <<EOF
+serial 0 115200
+console 0
 ui menu.c32
 menu title Lab and Shield Linux - ${EDITION_LABEL} ${VERSION}
 menu color title 1;37;44 #c0ffffff #00000000 std
