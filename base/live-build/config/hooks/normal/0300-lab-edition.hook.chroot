@@ -154,6 +154,25 @@ cat > /etc/apt/sources.list.d/lab-mirror.list <<'MIRROR'
 deb [trusted=yes] file:/srv/lab-mirror lab main
 MIRROR
 
+echo "== empty but valid mirror tree, so apt-get update cannot fail on it"
+# The mirror itself ships as a separate artefact and is filled by
+# lab-mirror-refresh. Until then this source must still be a repository apt can
+# read, or the next apt-get update in the build fails with
+# "Failed to fetch file:/srv/lab-mirror/.../Packages". That is exactly what
+# stopped run 51589190216 the first time these hooks ever executed.
+mkdir -p /srv/lab-mirror/dists/lab/main/binary-amd64 /srv/lab-mirror/pool
+: > /srv/lab-mirror/dists/lab/main/binary-amd64/Packages
+cat > /srv/lab-mirror/dists/lab/Release <<'RELEASE'
+Origin: lab-shield-linux
+Label: lab
+Suite: lab
+Codename: lab
+Architectures: amd64
+Components: main
+Description: offline package mirror, filled by lab-mirror-refresh
+RELEASE
+echo "ok: /srv/lab-mirror holds an empty but valid repository"
+
 echo "== mirror refresh timer (runs mirror-build.py from the shipped copy)"
 cat > /usr/local/bin/lab-mirror-refresh <<'REFRESH'
 #!/bin/sh
@@ -182,3 +201,4 @@ cat > /srv/labhub/content/README.txt <<'CURRICULUM'
 ضع هنا ملفات المقررات والتمارين. تُقدَّم للطلاب عبر http://<عنوان-الجهاز>/content/
 Put course files here. They are served to students at http://<machine-ip>/content/
 CURRICULUM
+
