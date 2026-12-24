@@ -244,12 +244,12 @@ default live
 label live
 	menu label ^Start ${EDITION_LABEL} ${VERSION}
 	kernel /live/vmlinuz
-	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 locales=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
 
 label live-safe
 	menu label ^Safe mode (no kernel mode setting)
 	kernel /live/vmlinuz
-	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
+	append initrd=/live/initrd.img boot=live components quiet console=tty0 console=ttyS0,115200n8 username=lab hostname=lab nomodeset xforcevesa locale=ar_EG.UTF-8 locales=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION} labshield.selftest=1
 EOF
 	# live-build's binary stage also skipped the live hooks, so put them where
 	# live-boot looks for them (/lib/live/config on the image)
@@ -394,4 +394,5 @@ if [ "$ACCEPTANCE" -eq 1 ]; then
 fi
 
 echo "== done: $TARGET"
+
 
