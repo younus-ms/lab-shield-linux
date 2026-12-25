@@ -254,43 +254,69 @@ qemu-system-x86_64 \
 	-no-reboot >> "$OUT/$EDITION${TAG:+-$TAG}-qemu.log" 2>&1 &
 pid=$!
 
-waited=0
-while [ "$waited" -lt "$TIMEOUT" ]; do
-	if ! kill -0 "$pid" 2>/dev/null; then
-		echo "== qemu exited after ${waited}s"
-		break
+# Wait for a line to appear in the guest's own console output. Everything below
+# is driven by what the guest says, not by a fixed clock: the first version sent
+# its keystrokes on a schedule and they landed on the boot menu, so the language
+# question was never answered and the frames showed a login screen.
+wait_for() {
+	local pattern="$1" limit="$2" i=0
+	while [ "$i" -lt "$limit" ]; do
+		grep -qE "$pattern" "$LOG" 2>/dev/null && return 0
+		kill -0 "$pid" 2>/dev/null || return 1
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+echo "== waiting for the boot menu"
+if wait_for 'Press \[Tab\]|boot:|Loading' 150; then
+	sleep 2
+	for _ in 1 2 3; do mon "sendkey ret"; sleep 3; done
+else
+	echo "== no boot menu line seen; carrying on"
+fi
+shot "boot"
+
+echo "== waiting for the language question"
+if wait_for 'LABSHIELD-CHOOSER waiting' 240; then
+	sleep 4
+	shot "question"
+	if [ -n "$LANG_PICK" ]; then
+		choose_language "$LANG_PICK"
+	else
+		mon "sendkey ret"
 	fi
-	case "$waited" in
-		6) mon "info status" ;;
-		# the live boot menu; all of these land long before X starts
-		12|15|18|22|26|30) mon "sendkey ret" ;;
-		45) shot "boot" ;;
-		# the language question is the first window of the session
-		60) shot "question" ;;
-		62)
-			if [ -n "$LANG_PICK" ]; then
-				choose_language "$LANG_PICK"
-			else
-				mon "sendkey ret"
-			fi
-			;;
-		68) shot "chosen" ;;
-		80|100|130|160|190|220|250|280) shot "t${waited}" ;;
-		# sign in to the panel so the frame shows the panel itself, in the
-		# language this session is running in, rather than a password prompt
-		115) [ "$EDITION" = "shield" ] && shield_login ;;
-		145) [ "$EDITION" = "lab" ] && lab_login ;;
-		205) [ "$EDITION" = "shield" ] && shield_login ;;
-		235) [ "$EDITION" = "lab" ] && lab_login ;;
-		290) shot "final" ;;
-		300) break ;;
-	esac
-	sleep 1
-	waited=$((waited + 1))
-	if [ $((waited % 60)) -eq 0 ]; then
-		echo "== ${waited}s; serial tail: $(tail -c 200 "$LOG" 2>/dev/null | tr '\n' '|' | tail -c 160)"
-	fi
-done
+	sleep 6
+	shot "chosen"
+else
+	echo "== the language question never appeared; frames will show what did"
+	shot "no-question"
+fi
+
+echo "== waiting for the session to start"
+if wait_for 'LABSHIELD-SESSION language=' 180; then
+	echo "== the session reported its language: $(grep -h 'LABSHIELD-SESSION language=' "$LOG" | tail -1)"
+else
+	echo "== the session never reported a language"
+fi
+
+# The session bus, the panel and the browser need a moment to paint.
+sleep 35
+shot "t-desktop"
+sleep 25
+shot "t-desktop2"
+
+# Sign in to the panel so the frame shows the panel, not its password prompt.
+if [ "$EDITION" = "shield" ]; then
+	shield_login
+else
+	lab_login
+fi
+sleep 12
+shot "t-panel"
+sleep 25
+shot "final"
 
 kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true

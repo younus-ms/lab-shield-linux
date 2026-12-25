@@ -1,0 +1,13 @@
+[Unit]
+Description=report what the graphical session did, on the serial console
+After=lightdm.service
+Wants=lightdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/labshield-session-report
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

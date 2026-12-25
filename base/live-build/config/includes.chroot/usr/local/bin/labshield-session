@@ -15,6 +15,15 @@ set -u
 STATE=/run/labshield
 mkdir -p "$STATE" 2>/dev/null || true
 
+# Say what happens on the serial console as well: a session that falls over
+# before the desktop appears leaves nothing else behind, and this is the only
+# channel a build runner can read. Passwordless sudo is set for the live user.
+say() {
+	printf 'LABSHIELD-%s\n' "$*" >> "$STATE/session.log" 2>/dev/null || true
+	printf 'LABSHIELD-%s\n' "$*" | sudo -n tee -a /dev/ttyS0 >/dev/null 2>&1 || true
+}
+say SESSION-START user="$(id -un 2>/dev/null) home=${HOME:-none}"
+
 # Where the last answer is kept for this user. The session runs as an ordinary
 # user, so /etc is not writable from here; the home directory is, and that is
 # what makes an installed machine remember the choice between boots.
@@ -42,7 +51,9 @@ fi
 if [ "$CODE" != "en" ] && [ "$CODE" != "ar" ]; then
 	# A dialog that hangs or crashes must not leave the machine without a
 	# desktop: the timeout and the fallback below both end in a usable session.
+	say CHOOSER waiting default="$DEF"
 	ANSWER=$(timeout 180 /usr/local/bin/labshield-language --default "$DEF" 2>>"$STATE/chooser.log")
+	say CHOOSER answer="${ANSWER:-none}" error="$(tail -1 "$STATE/chooser.log" 2>/dev/null | cut -c1-160)"
 	case "$ANSWER" in
 		en|ar) CODE="$ANSWER" ;;
 		*) CODE="$DEF" ;;
@@ -71,7 +82,12 @@ export LC_ALL="$LANG"
 echo "LABSHIELD-SESSION: language=$CODE lang=$LANG desktop=xfce" > /dev/ttyS0 2>/dev/null || true
 echo "LABSHIELD-SESSION: language=$CODE lang=$LANG desktop=xfce" >> "$STATE/session.log" 2>/dev/null || true
 
+say SESSION language="$CODE" lang="$LANG" starting=xfce
 if command -v dbus-run-session >/dev/null 2>&1; then
 	exec dbus-run-session -- startxfce4
 fi
-exec startxfce4
+if command -v startxfce4 >/dev/null 2>&1; then
+	exec startxfce4
+fi
+say SESSION-FAIL no-startxfce4
+exec xfce4-session

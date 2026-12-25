@@ -332,7 +332,10 @@ fi
 echo "== what is inside the image's filesystem"
 SQUASHFS=$(ls "$WORK"/binary/live/filesystem.squashfs 2>/dev/null | head -1)
 if [ -n "$SQUASHFS" ] && command -v unsquashfs >/dev/null 2>&1; then
-	unsquashfs -l "$SQUASHFS" 2>/dev/null | grep -E "labshield|/etc/rc2\.d/S99|calamares$" | head -25 \
+	# No head limit here: this file is what the check below reads, and cutting it
+	# short once hid a real file behind newer ones that sort earlier, which
+	# failed a build whose image was fine.
+	unsquashfs -l "$SQUASHFS" 2>/dev/null | grep -E "labshield|/etc/rc2\.d/S99|calamares$" \
 		| tee "$OUT/inside-$EDITION.txt"
 	MISSING=0
 	for want in /usr/local/sbin/labshield-selftest /etc/init.d/labshield-selftest \
@@ -348,7 +351,7 @@ if [ -n "$SQUASHFS" ] && command -v unsquashfs >/dev/null 2>&1; then
 	if [ "$MISSING" -eq 1 ]; then
 		echo "== BUILD FAILED: the self-test is not inside the image, so it can never run" >&2
 		echo "== everything matching labshield or calamares in the image:" >&2
-		cat "$OUT/inside-$EDITION.txt" >&2 || true
+		head -60 "$OUT/inside-$EDITION.txt" >&2 || true
 		exit 7
 	fi
 else

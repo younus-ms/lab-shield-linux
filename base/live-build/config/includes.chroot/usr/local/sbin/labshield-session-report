@@ -1,0 +1,28 @@
+#!/bin/sh
+# Write what happened to the graphical session to the serial console.
+#
+# A live medium that stops at a login screen instead of a desktop leaves no
+# other trace a build runner can read: lightdm's log is inside the image and
+# the session's own output dies with it. This runs as root a minute after boot
+# and prints the pieces that answer "why is there a greeter".
+sleep 45
+{
+	echo "LABSHIELD-SESSION-REPORT start"
+	echo "processes: $(pgrep -af 'labshield-session|xfce4-session|xfwm4|startxfce4' | tr '\n' '|')"
+	echo "lightdm: $(systemctl is-active lightdm.service 2>/dev/null)"
+	echo "sessions: $(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' '|')"
+	if [ -f /var/log/lightdm/lightdm.log ]; then
+		echo "--- lightdm.log (tail)"
+		tail -25 /var/log/lightdm/lightdm.log
+	fi
+	if [ -f /run/labshield/session.log ]; then
+		echo "--- session.log"
+		tail -20 /run/labshield/session.log
+	fi
+	if [ -f /run/labshield/chooser.log ]; then
+		echo "--- chooser.log"
+		tail -10 /run/labshield/chooser.log
+	fi
+	echo "LABSHIELD-SESSION-REPORT end"
+} > /dev/ttyS0 2>&1
+exit 0
