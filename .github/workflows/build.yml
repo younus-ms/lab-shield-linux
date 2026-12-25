@@ -169,7 +169,7 @@ jobs:
           check "the language question unit is in the image" "inimg 'etc/systemd/system/labshield-language.service'"
           check "the language question is enabled at boot" "inimg 'multi-user.target.wants/labshield-language.service'"
           check "the program language is recorded in the image" "inimg 'etc/labshield/program-language'"
-          check "the panel pages read the program language" "unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html 2>/dev/null | grep -q LABSHIELD_LANG"
+          check "the panel pages read the program language" "{ unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html; unsquashfs -cat /tmp/fs.squashfs usr/lib/shield/ui/index.html; } 2>/dev/null | grep -q LABSHIELD_LANG"
           check "the live user still logs into xfce" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf 2>/dev/null | grep -q 'autologin-session=xfce'"
           check "the panel layout is in the image" "inimg 'etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'"
           check "the panel carries the whisker menu" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null | grep -q whiskermenu"
@@ -337,7 +337,9 @@ jobs:
             echo ""
             echo "which language each session came up in:"
             echo '```'
-            grep -hE 'LABSHIELD-(SESSION|CHOOSER)' shots/*-serial.log 2>/dev/null | tail -12 || echo "no session line"
+            grep -hE 'LABSHIELD-(SESSION|LANGUAGE:|LANGUAGE-ASK)' shots/*-serial.log 2>/dev/null | tail -16 || echo "no session line"
+            echo "recorded answers:"
+            cat shots/*-proof.txt 2>/dev/null || echo "no proof file"
             echo '```'
             echo ""
             echo "what the guest said about its display:"
@@ -355,6 +357,7 @@ jobs:
           git config user.email "build@users.noreply.github.com"
           git checkout -B shots-${{ matrix.edition }}
           git add -f shots/*.b64 shots/index.json
+          find shots -maxdepth 1 \( -name '*-serial.log' -o -name '*-proof.txt' \) -print -exec git add -f {} + 2>/dev/null || true
           git commit -m "shots: ${{ matrix.edition }} run $GITHUB_RUN_ID"
           git push -f origin shots-${{ matrix.edition }}
 
