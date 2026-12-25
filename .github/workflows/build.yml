@@ -169,7 +169,11 @@ jobs:
           check "the language question unit is in the image" "inimg 'etc/systemd/system/labshield-language.service'"
           check "the language question is enabled at boot" "inimg 'multi-user.target.wants/labshield-language.service'"
           check "the program language is recorded in the image" "inimg 'etc/labshield/program-language'"
-          check "the panel pages read the program language" "{ unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html; unsquashfs -cat /tmp/fs.squashfs usr/lib/shield/ui/index.html; } 2>/dev/null | grep -q LABSHIELD_LANG"
+          if [ "${{ matrix.edition }}" = "lab" ]; then
+            check "the panel page reads the program language" "unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html 2>/dev/null | grep -q LABSHIELD_LANG"
+          else
+            check "the panel page reads the program language" "unsquashfs -cat /tmp/fs.squashfs usr/lib/shield/ui/index.html 2>/dev/null | grep -q LABSHIELD_LANG"
+          fi
           check "the live user still logs into xfce" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf 2>/dev/null | grep -q 'autologin-session=xfce'"
           check "the panel layout is in the image" "inimg 'etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'"
           check "the panel carries the whisker menu" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null | grep -q whiskermenu"
