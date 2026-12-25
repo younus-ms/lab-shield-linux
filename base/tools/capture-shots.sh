@@ -157,6 +157,21 @@ shield_login() {
 		echo "== could not read the admin password; the panel will stay at its prompt"
 		return 1
 	fi
+	echo "== clicking into the panel's username field, then typing the password"
+	# The keystrokes alone never landed: the page shows its own login form with
+	# the caret already in the username field, but nothing arrives, so the
+	# browser window has no keyboard focus in the guest. A click gives it focus.
+	# The guest mouse is relative, so the pointer is pushed into the top-left
+	# corner first (a big negative move clamps there) and then stepped onto the
+	# field, which sits at a fixed place in the 1280x800 frame.
+	mon "mouse_move -3000 -3000"
+	sleep 1
+	mon "mouse_move 1030 271"
+	sleep 1
+	mon "mouse_button 1"
+	sleep 1
+	mon "mouse_button 0"
+	sleep 2
 	echo "== typing the generated admin password into the panel"
 	# The panel now carries its own login form instead of asking through the
 	# browser's credential dialog: the username field has autofocus, so the
