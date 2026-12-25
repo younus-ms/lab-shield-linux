@@ -163,10 +163,13 @@ shield_login() {
 	# keystrokes land in the page. No window switch - alt-tab here used to move
 	# focus to the terminal and the password went nowhere.
 	send_text "admin"
+	sleep 1
 	mon "sendkey tab"
+	sleep 1
 	send_text "$pass"
+	sleep 1
 	mon "sendkey ret"
-	sleep 8
+	sleep 10
 	return 0
 }
 
