@@ -18,7 +18,7 @@ set -u
 ISO=""
 EDITION=""
 OUT=""
-TIMEOUT=300
+TIMEOUT=340
 MEMORY=2048
 CPUS=2
 VGA="std"
@@ -181,8 +181,8 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 		6) mon "info status" ;;
 		12) [ "$SAFE" = "1" ] && mon "sendkey down" ;;
 		15|20|30|45|60) mon "sendkey ret" ;;
-		90|120|150|180|210|240|270) shot "t${waited}" ;;
-		200) [ "$EDITION" = "shield" ] && shield_login ;;
+		90|120|150|180|210|240|270|300|330) shot "t${waited}" ;;
+		250) [ "$EDITION" = "shield" ] && shield_login ;;
 	esac
 	sleep 1
 	waited=$((waited + 1))
