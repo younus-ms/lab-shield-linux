@@ -161,6 +161,24 @@ jobs:
           esac
           check "the hook confirmed ar_EG with locale -a" "grep -q 'ok: ar_EG locale is generated' dist/build-${{ matrix.edition }}.log"
           check "Noto Naskh Arabic is in the image" "inimg 'NotoNaskhArabic'"
+          # The language question and the desktop it leads into: a build that
+          # ships the dialog but not the translations, or the session entry but
+          # not lightdm pointing at it, is a broken build, so these are gates.
+          check "the language chooser is in the image" "inimg 'usr/local/bin/labshield-language'"
+          check "the session wrapper is in the image" "inimg 'usr/local/bin/labshield-session'"
+          check "the language session entry is in the image" "inimg 'usr/share/xsessions/labshield.desktop'"
+          check "lightdm starts the language session" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/60-labshield-language.conf 2>/dev/null | grep -q 'autologin-session=labshield'"
+          check "the panel layout is in the image" "inimg 'etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'"
+          check "the panel carries the whisker menu" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null | grep -q whiskermenu"
+          check "the whisker menu plugin is installed" "inimg 'xfce4/panel/plugins/libwhiskermenu.so'"
+          check "window buttons sit on the right" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml 2>/dev/null | grep -q 'O|HMC'"
+          check "the hook confirmed en_US.UTF-8 as well as ar_EG" "grep -q 'ok: locale en_US is generated' dist/build-${{ matrix.edition }}.log"
+          if [ "${{ matrix.edition }}" = "lab" ]; then
+            check "the lab panel page carries both languages" "unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html 2>/dev/null | grep -q I18N"
+          else
+            check "the shield panel page carries both languages" "unsquashfs -cat /tmp/fs.squashfs usr/lib/shield/ui/index.html 2>/dev/null | grep -q I18N"
+            check "every shield finding has an Arabic wording" "unsquashfs -cat /tmp/fs.squashfs usr/lib/shield/checks.py 2>/dev/null | grep -q AR_PHRASES"
+          fi
           check "Calamares settings are in the image" "inimg 'etc/calamares/settings.conf'"
           EDITION_FILE="$(unsquashfs -cat /tmp/fs.squashfs etc/labshield/edition 2>/dev/null | tr -d '[:space:]')"
           if [ "$EDITION_FILE" = "${{ matrix.edition }}" ]; then
@@ -295,13 +313,24 @@ jobs:
           echo "iso=$ISO"
           [ -n "$ISO" ] || { echo "no ISO to photograph"; exit 0; }
           mkdir -p shots
-          bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} --out shots --timeout 420 || true
+          # The image asks English or Arabic before the desktop starts, so the
+          # same ISO is booted twice: once answering "English", once "Arabic".
+          for lang in en ar; do
+            echo "=== booting with the language question answered: $lang"
+            bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} \
+              --out shots --lang "$lang" --tag "$lang" --timeout 320 || true
+          done
           python3 base/tools/frame-report.py shots || true
           echo "kept: $(ls shots/*.b64 2>/dev/null | wc -l)"
           {
             echo "### screenshots of the guest's screen (${{ matrix.edition }})"
             echo ""
             if [ -f shots/index.json ]; then echo '```'; cat shots/index.json; echo '```'; fi
+            echo ""
+            echo "which language each session came up in:"
+            echo '```'
+            grep -h 'LABSHIELD-SESSION' shots/*-serial.log 2>/dev/null || echo "no session line"
+            echo '```'
             echo ""
             echo "what the guest said about its display:"
             echo '```'
@@ -519,7 +548,10 @@ jobs:
             ISO="$(ls dist/lab-shield-$ed/*.iso 2>/dev/null | head -1)"
             echo "== $ed iso: $ISO"
             if [ -z "$ISO" ]; then echo "no ISO for $ed" >&2; continue; fi
-            bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots --timeout 300 || true
+            for lang in en ar; do
+              bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots \
+                --lang "$lang" --tag "$lang" --timeout 320 || true
+            done
           done
           ls -l shots
 
