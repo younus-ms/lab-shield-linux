@@ -1,0 +1,69 @@
+#!/bin/sh
+# Start the desktop session in the language the person at the machine picks.
+#
+# This is the Exec line of the session lightdm logs the live user into. It runs
+# once per boot: it asks which language to use, exports it for everything that
+# starts afterwards (the panel, the menus, dialogs, Thunar, Firefox and the
+# edition's own panel page), and then starts the normal XFCE session. Nothing
+# here is a custom shell - xfce4-session is the session, exactly as before.
+#
+# The answer is remembered for the rest of the boot in /run/labshield/language
+# and written to /etc/labshield/language, so a machine with a real disk keeps
+# the choice after a reboot while the live medium simply asks again next boot.
+set -u
+
+STATE=/run/labshield
+mkdir -p "$STATE" 2>/dev/null || true
+
+default_lang() {
+	value=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
+	case "$value" in
+		en|ar) echo "$value" ;;
+		*) echo ar ;;
+	esac
+}
+
+DEF=$(default_lang)
+CODE=""
+
+# Already chosen during this boot (the language menu entry restarts the session
+# instead of asking again): do not ask twice for one boot.
+if [ -s "$STATE/chosen" ] && [ -s "$STATE/language" ]; then
+	CODE=$(tr -d '[:space:]' < "$STATE/language")
+fi
+
+if [ "$CODE" != "en" ] && [ "$CODE" != "ar" ]; then
+	# A dialog that hangs or crashes must not leave the machine without a
+	# desktop: the timeout and the fallback below both end in a usable session.
+	ANSWER=$(timeout 180 /usr/local/bin/labshield-language --default "$DEF" 2>>"$STATE/chooser.log")
+	case "$ANSWER" in
+		en|ar) CODE="$ANSWER" ;;
+		*) CODE="$DEF" ;;
+	esac
+fi
+
+echo "$CODE" > "$STATE/language" 2>/dev/null || true
+: > "$STATE/chosen" 2>/dev/null || true
+echo "$CODE" > /etc/labshield/language 2>/dev/null || true
+
+case "$CODE" in
+	en)
+		export LANG=en_US.UTF-8
+		export LANGUAGE=en_US:en
+		;;
+	*)
+		export LANG=ar_EG.UTF-8
+		export LANGUAGE=ar_EG:ar:en
+		;;
+esac
+export LC_ALL="$LANG"
+
+# The console and the serial port are how a build runner proves which language
+# this session actually came up in.
+echo "LABSHIELD-SESSION: language=$CODE lang=$LANG desktop=xfce" > /dev/ttyS0 2>/dev/null || true
+echo "LABSHIELD-SESSION: language=$CODE lang=$LANG desktop=xfce" >> "$STATE/session.log" 2>/dev/null || true
+
+if command -v dbus-run-session >/dev/null 2>&1; then
+	exec dbus-run-session -- startxfce4
+fi
+exec startxfce4

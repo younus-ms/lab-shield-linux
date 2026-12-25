@@ -263,6 +263,139 @@ def check_disk_full_encryption_hint(root="/"):
     return (STATUS_WARN, "installer encryption default not detected")
 
 
+# Every sentence a check can print, in Arabic. The panel shows the Arabic
+# wording when the session is Arabic and the English one when it is English,
+# so a screen never mixes the two. tests/test_language.py reads this module's
+# own source and fails if a check can return a sentence with no Arabic here.
+AR_PHRASES = [
+    (r"cannot read /proc/mounts under this root",
+     "تعذّر قراءة /proc/mounts من هذا الجذر"),
+    (r"no '/' entry in /proc/mounts",
+     "لا يوجد مدخل / في /proc/mounts"),
+    (r"(.*) is a dm-crypt device",
+     "%s جهاز dm-crypt مشفّر"),
+    (r"(.*) is listed in /etc/crypttab",
+     "%s مذكور في /etc/crypttab"),
+    (r"(.*) is a mapper device but encryption could not be confirmed",
+     "%s جهاز mapper لكن التشفير لم يتأكد"),
+    (r"root is (.*), a plain block device with no encryption layer",
+     "الجذر %s جهاز كتلة عادي بلا طبقة تشفير"),
+    (r"root is (.*) \(live or container session, not an installed disk\)",
+     "الجذر %s (جلسة حية أو حاوية، وليس قرصًا مثبتًا)"),
+    (r"root device (.*) not recognised as encrypted",
+     "جهاز الجذر %s غير معروف كجهاز مشفّر"),
+    (r"auditd is not installed",
+     "حزمة auditd غير مثبتة"),
+    (r"no /etc/audit/rules.d/shield.rules",
+     "لا يوجد /etc/audit/rules.d/shield.rules"),
+    (r"shield.rules exists but has no active rules",
+     "ملف shield.rules موجود لكنه بلا قواعد مفعّلة"),
+    (r"auditd installed with (.*) rules but not enabled at boot",
+     "auditd مثبت و%s قاعدة لكنه غير مفعّل عند الإقلاع"),
+    (r"auditd installed, enabled, (.*) active rules",
+     "auditd مثبت ومفعّل و%s قاعدة نشطة"),
+    (r"no /etc/audit/auditd.conf",
+     "لا يوجد /etc/audit/auditd.conf"),
+    (r"max_log_file/num_logs not set as numbers",
+     "max_log_file وnum_logs غير محددين كأرقام"),
+    (r"retention is small: max_log_file=(.*) num_logs=(.*)",
+     "مدة الاحتفاظ قصيرة: max_log_file=%s وnum_logs=%s"),
+    (r"rotation policy is (.*), expected ROTATE",
+     "سياسة التدوير %s والمتوقع ROTATE"),
+    (r"audit log keeps (.*) x (.*) MB with rotation",
+     "سجل التدقيق يحتفظ بـ%s ملفًا × %s ميجابايت مع التدوير"),
+    (r"cannot read dpkg status under this root",
+     "تعذّر قراءة حالة dpkg من هذا الجذر"),
+    (r"telemetry or remote-discovery packages installed: (.*)",
+     "حزم قياس عن بعد أو استكشاف عن بُعد مثبتة: %s"),
+    (r"none of the (.*) known telemetry packages are installed",
+     "لا شيء من %s حزمة قياس عن بعد معروفة مثبت"),
+    (r"no /etc/nsswitch.conf",
+     "لا يوجد /etc/nsswitch.conf"),
+    (r"remote identity source configured: (.*)",
+     "مصدر هوية عن بُعد مهيّأ: %s"),
+    (r"remote identity packages installed: (.*)",
+     "حزم هوية عن بُعد مثبتة: %s"),
+    (r"sssd is enabled at boot",
+     "خدمة sssd مفعّلة عند الإقلاع"),
+    (r"accounts resolve locally \(no sssd/ldap/winbind\)",
+     "الحسابات تُحل محليًا (بلا sssd أو ldap أو winbind)"),
+    (r"automatic updates are not configured",
+     "التحديثات التلقائية غير مهيّأة"),
+    (r"20auto-upgrades exists but unattended upgrades are off",
+     "ملف 20auto-upgrades موجود لكن التحديث غير المراقب متوقف"),
+    (r"unattended upgrades configured, no timer enabled",
+     "التحديث غير المراقب مهيّأ لكن لا مؤقت مفعّل"),
+    (r"security updates install automatically",
+     "التحديثات الأمنية تُثبَّت تلقائيًا"),
+    (r"no firewall unit enabled at boot",
+     "لا وحدة جدار ناري مفعّلة عند الإقلاع"),
+    (r"(.*) enabled at boot",
+     "%s مفعّل عند الإقلاع"),
+    (r"no /etc/security/pwquality.conf",
+     "لا يوجد /etc/security/pwquality.conf"),
+    (r"pwquality present but minlen not set",
+     "pwquality موجود لكن minlen غير محدد"),
+    (r"minimum password length is (.*), recommend 12 or more",
+     "أقل طول لكلمة السر %s، والمستحسن 12 أو أكثر"),
+    (r"minimum password length (.*)",
+     "أقل طول لكلمة السر %s"),
+    (r"no swap in use",
+     "لا توجد ذاكرة تبديل مستخدمة"),
+    (r"swap on (.*) is not encrypted",
+     "الذاكرة المؤقتة على %s غير مشفّرة"),
+    (r"swap is in RAM only \((.*)\), nothing is written to disk",
+     "الذاكرة المؤقتة في RAM فقط (%s) ولا يُكتب شيء على القرص"),
+    (r"disk swap is encrypted; (.*) is RAM only",
+     "ذاكرة التبديل على القرص مشفّرة و%s في RAM فقط"),
+    (r"all swap is on encrypted mapper devices",
+     "كل ذاكرة التبديل على أجهزة mapper مشفّرة"),
+    (r"encrypted swap entry in /etc/crypttab",
+     "مدخل ذاكرة تبديل مشفّر في /etc/crypttab"),
+    (r"cannot read /proc/swaps under this root and no crypttab swap entry",
+     "تعذّر قراءة /proc/swaps من هذا الجذر ولا يوجد مدخل swap في crypttab"),
+    (r"(.*) enabled \(audit timestamps stay meaningful\)",
+     "%s مفعّل (تبقى أزمنة التدقيق ذات معنى)"),
+    (r"no time synchronisation unit enabled; audit timestamps can drift",
+     "لا وحدة مزامنة وقت مفعّلة؛ أزمنة التدقيق قد تنحرف"),
+    (r"no screen-lock policy in dconf",
+     "لا سياسة قفل شاشة في dconf"),
+    (r"screen locks automatically by policy",
+     "الشاشة تُقفل تلقائيًا حسب السياسة"),
+    (r"screen-lock policy present but idle/lock delay not set",
+     "سياسة القفل موجودة لكن مدة الخمول/القفل غير محددة"),
+    (r"no Calamares partition config on this system",
+     "لا إعداد أقسام Calamares على هذا النظام"),
+    (r"installer encrypts the disk by default",
+     "المثبّت يشفر القرص افتراضيًا"),
+    (r"installer encryption default not detected",
+     "لم يُكتشف تشفير افتراضي في المثبّت"),
+    (r"check failed: (.*)",
+     "فشل الفحص: %s"),
+]
+
+_AR_COMPILED = [(re.compile(pattern), arabic) for pattern, arabic in AR_PHRASES]
+
+
+def to_arabic(detail):
+    """The Arabic wording of a finding, or None when there is no translation.
+
+    Returning None rather than the English sentence is deliberate: the test
+    suite turns that into a failure, instead of an Arabic panel quietly
+    carrying an English line.
+    """
+    if not detail:
+        return detail
+    for pattern, arabic in _AR_COMPILED:
+        match = pattern.fullmatch(detail)
+        if match:
+            try:
+                return arabic % match.groups() if "%s" in arabic else arabic
+            except TypeError:
+                return arabic
+    return None
+
+
 CHECKS = [
     ("disk-encryption", "تشفير القرص", "Disk encryption", check_disk_encryption),
     ("auditd", "تدقيق النظام", "Audit daemon", check_auditd),
@@ -288,7 +421,8 @@ def run_all(root="/"):
         except Exception as exc:  # a broken check must not break the panel
             status, detail = STATUS_UNKNOWN, "check failed: %s" % exc
         results.append({"id": check_id, "title_ar": title_ar, "title_en": title_en,
-                        "status": status, "detail": detail})
+                        "status": status, "detail": detail,
+                        "detail_ar": to_arabic(detail)})
     return results
 
 

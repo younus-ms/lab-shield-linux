@@ -1,0 +1,233 @@
+#!/bin/sh
+# The desktop the person actually lands on: a language question first, then a
+# stock XFCE session that looks like the desktop they already use.
+#
+# Everything this hook installs is ordinary XFCE configuration - a panel layout
+# with a searchable applications menu, window buttons on the right, the Adwaita
+# theme and icon set - plus one small dialog that asks English or Arabic before
+# the session starts. No custom shell, no bespoke window manager.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+echo "== the language the machine starts with"
+mkdir -p /etc/labshield
+if [ ! -s /etc/labshield/language ]; then
+	printf 'ar\n' > /etc/labshield/language
+fi
+echo "ok: default language is $(cat /etc/labshield/language)"
+
+echo "== the chooser, the session wrapper and the language menu entry"
+for f in /usr/local/bin/labshield-language /usr/local/bin/labshield-session \
+         /usr/local/bin/labshield-language-switch /usr/local/bin/labshield-open-panel \
+         /usr/local/bin/labshield-wallpaper; do
+	if [ -x "$f" ]; then
+		echo "ok: $f"
+	else
+		echo "ERROR: $f is missing or not executable" >&2
+		exit 1
+	fi
+done
+python3 -m py_compile /usr/local/bin/labshield-language
+sh -n /usr/local/bin/labshield-session
+sh -n /usr/local/bin/labshield-language-switch
+echo "ok: the chooser compiles and the session scripts parse"
+
+if python3 - <<'PY'
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+print("ok: python3-gi and GTK 3 are available to the chooser")
+PY
+then :; else
+	echo "WARNING: python3-gi/GTK3 missing; the chooser falls back to zenity" >&2
+fi
+
+echo "== the session entry lightdm will start"
+if [ -f /usr/share/xsessions/labshield.desktop ]; then
+	echo "ok: /usr/share/xsessions/labshield.desktop"
+else
+	echo "ERROR: no labshield session entry; lightdm cannot start it" >&2
+	exit 1
+fi
+if grep -q '^autologin-session=labshield' /etc/lightdm/lightdm.conf.d/60-labshield-language.conf; then
+	echo "ok: the live user logs into the labshield session"
+else
+	echo "ERROR: lightdm still starts the plain xfce session" >&2
+	exit 1
+fi
+for cmd in startxfce4 xfce4-session xfce4-panel xfconf-query xfdesktop thunar; do
+	if command -v "$cmd" >/dev/null 2>&1; then
+		echo "ok: $cmd"
+	else
+		echo "WARNING: $cmd is missing; the desktop will be incomplete" >&2
+	fi
+done
+
+echo "== the panel layout"
+# Which application launchers exist decides what the panel carries. A launcher
+# pointing at a .desktop file that is not in the image shows a broken icon, so
+# the names are resolved here rather than guessed in the XML.
+pick() {
+	for name in "$@"; do
+		if [ -f "/usr/share/applications/$name" ]; then
+			printf '%s\n' "$name"
+			return 0
+		fi
+	done
+	return 1
+}
+BROWSER=$(pick firefox-esr.desktop firefox.desktop || true)
+FILES=$(pick thunar.desktop Thunar.desktop || true)
+TERM=$(pick xfce4-terminal.desktop || true)
+PANELPAGE=$(pick labshield-panel.desktop || true)
+echo "launchers: browser=${BROWSER:-none} files=${FILES:-none} terminal=${TERM:-none} panel=${PANELPAGE:-none}"
+
+XML=/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+mkdir -p "$(dirname "$XML")"
+ID=1
+IDS=""
+add_id() { IDS="$IDS
+        <value type=\"int\" value=\"$1\"/>"; }
+
+{
+cat <<'XMLHEAD'
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A single panel along the bottom edge, laid out the way a Windows or GNOME
+     desktop is: an applications menu on the left, quick launchers, the window
+     list, and the notification area with a clock on the right. Arabic runs
+     right-to-left, so the whole panel mirrors by itself when Arabic is chosen;
+     no second layout is kept. -->
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=8;x=640;y=792"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="size" type="uint" value="38"/>
+      <property name="mode" type="uint" value="0"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="0"/>
+      <property name="enter-opacity" type="uint" value="100"/>
+      <property name="leave-opacity" type="uint" value="100"/>
+      <property name="plugin-ids" type="array">
+XMLHEAD
+
+# whisker menu, then one launcher plugin per application that exists
+add_id 1
+NEXT=2
+LAUNCHERS=""
+for entry in "$BROWSER" "$FILES" "$TERM" "$PANELPAGE"; do
+	[ -n "$entry" ] || continue
+	add_id "$NEXT"
+	LAUNCHERS="$LAUNCHERS
+    <property name=\"plugin-$NEXT\" type=\"string\" value=\"launcher\">
+      <property name=\"items\" type=\"array\">
+        <value type=\"string\" value=\"$entry\"/>
+      </property>
+    </property>"
+	NEXT=$((NEXT + 1))
+done
+TASKLIST=$NEXT; NEXT=$((NEXT + 1))
+SEPARATOR=$NEXT; NEXT=$((NEXT + 1))
+SYSTRAY=$NEXT; NEXT=$((NEXT + 1))
+CLOCK=$NEXT; NEXT=$((NEXT + 1))
+SHOWDESK=$NEXT
+add_id "$TASKLIST"
+add_id "$SEPARATOR"
+add_id "$SYSTRAY"
+add_id "$CLOCK"
+add_id "$SHOWDESK"
+
+printf '%s\n' "$IDS"
+cat <<'XMLMID'
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-1" type="string" value="whiskermenu">
+      <property name="button-title" type="string" value="Applications"/>
+      <property name="show-button-title" type="bool" value="true"/>
+      <property name="button-icon" type="string" value="xfce4-whiskermenu"/>
+      <property name="menu-width" type="uint" value="520"/>
+      <property name="menu-height" type="uint" value="560"/>
+      <property name="view-mode" type="uint" value="0"/>
+      <property name="category-icon-size" type="uint" value="1"/>
+      <property name="launcher-show-name" type="bool" value="true"/>
+    </property>
+XMLMID
+printf '%s\n' "$LAUNCHERS"
+cat <<XMLREST
+    <property name="plugin-$TASKLIST" type="string" value="tasklist">
+      <property name="grouping" type="bool" value="true"/>
+      <property name="show-handle" type="bool" value="false"/>
+      <property name="flat-buttons" type="bool" value="true"/>
+      <property name="middle-click" type="uint" value="1"/>
+    </property>
+    <property name="plugin-$SEPARATOR" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-$SYSTRAY" type="string" value="systray">
+      <property name="square-icons" type="bool" value="true"/>
+      <property name="icon-size" type="uint" value="0"/>
+    </property>
+    <property name="plugin-$CLOCK" type="string" value="clock">
+      <property name="digital-format" type="string" value="%H:%M"/>
+      <property name="mode" type="uint" value="2"/>
+      <property name="digital-time-format" type="string" value="%H:%M"/>
+      <property name="tooltip-format" type="string" value="%A %d %B %Y"/>
+    </property>
+    <property name="plugin-$SHOWDESK" type="string" value="showdesktop"/>
+  </property>
+</channel>
+XMLREST
+} > "$XML"
+
+if python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse('$XML')"; then
+	echo "ok: the panel layout is well-formed XML ($(grep -c '<property name="plugin-' "$XML") plugins)"
+else
+	echo "ERROR: the generated panel layout is not valid XML" >&2
+	exit 1
+fi
+if [ -f /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libwhiskermenu.so ]; then
+	echo "ok: the whisker applications menu is installed"
+else
+	echo "WARNING: whiskermenu plugin missing; the panel falls back to the plain menu" >&2
+fi
+
+echo "== both languages are really available"
+missing=0
+for loc in ar_EG en_US; do
+	if locale -a 2>/dev/null | grep -qi "^${loc}"; then
+		echo "ok: locale $loc is generated"
+	else
+		echo "WARNING: locale $loc is not in locale -a" >&2
+		missing=1
+	fi
+done
+for mo in xfce4-panel xfce4-session thunar libxfce4ui xfdesktop; do
+	if [ -f "/usr/share/locale/ar/LC_MESSAGES/$mo.mo" ]; then
+		echo "ok: Arabic translation for $mo"
+	else
+		echo "WARNING: no Arabic translation for $mo" >&2
+	fi
+done
+if ls /usr/lib/firefox-esr/browser/extensions/langpack-ar*.xpi >/dev/null 2>&1; then
+	echo "ok: the Arabic language pack for the browser is installed"
+else
+	echo "WARNING: no Arabic language pack for firefox-esr" >&2
+fi
+
+cat > /etc/labshield/language-support <<EOF2
+default=$(cat /etc/labshield/language)
+languages=en,ar
+session=labshield
+chooser=/usr/local/bin/labshield-language
+locales_missing=$missing
+built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF2
+chmod 0644 /etc/labshield/language-support
+echo "ok: language support recorded in /etc/labshield/language-support"
+exit 0

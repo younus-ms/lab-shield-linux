@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lab and Shield wallpaper
+Name[ar]=خلفية معمل ودرع
+Comment=set the edition wallpaper on this machine's monitors
+Exec=/usr/local/bin/labshield-wallpaper
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3

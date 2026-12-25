@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import checks  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 # An admin session lasts a working day; the password is not kept anywhere.
 SESSION_SECONDS = 8 * 60 * 60
 AUDIT_LOG = "/var/log/audit/audit.log"
@@ -55,6 +55,28 @@ def pbkdf2_check(password, stored):
         return hmac.compare_digest(digest, base64.b64decode(digest_b64))
     except (ValueError, binascii.Error):
         return False
+
+
+def session_language():
+    """Which language the session came up in: English or Arabic.
+
+    Written by /usr/local/bin/labshield-session when the person picks a
+    language at boot. /run is this boot's answer; /etc is the one that was
+    written down, which is what an installed machine keeps.
+    """
+    # A test or a screenshot run can state the language it wants to see.
+    override = os.environ.get("LABSHIELD_LANG")
+    if override in ("en", "ar"):
+        return override
+    for path in ("/run/labshield/language", "/etc/labshield/language"):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                value = handle.read().strip()
+        except OSError:
+            continue
+        if value in ("en", "ar"):
+            return value
+    return "ar"
 
 
 class Settings:
@@ -200,7 +222,11 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         if path == "/":
             with open(os.path.join(HERE, "ui", "index.html"), encoding="utf-8") as handle:
-                return self._send(HTTPStatus.OK, handle.read(), "text/html; charset=utf-8")
+                page = handle.read()
+            # The panel opens in the language of the session; the page's own
+            # switch can change it for this browser afterwards.
+            page = page.replace("__LABSHIELD_LANG__", session_language())
+            return self._send(HTTPStatus.OK, page, "text/html; charset=utf-8")
         if path == "/healthz":
             return self._send(HTTPStatus.OK, {"ok": True, "version": VERSION})
         if not self._require():

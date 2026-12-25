@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lab and Shield Panel
+Name[ar]=لوحة معمل ودرع
+Comment=Open this machine's own panel page
+Comment[ar]=فتح صفحة اللوحة الخاصة بهذا الجهاز
+Exec=labshield-open-panel
+Icon=applications-internet
+Terminal=false
+Categories=Network;

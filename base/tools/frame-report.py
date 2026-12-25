@@ -52,7 +52,9 @@ def main(argv=None):
     argv = argv or sys.argv[1:]
     folder = argv[0] if argv else "shots"
     index = []
-    for ppm in sorted(glob.glob(os.path.join(folder, "*-t*.ppm"))):
+    # every frame in the folder: the scheduled ones (…-t90) and the named
+    # ones that carry the language question and the answer (…-question)
+    for ppm in sorted(glob.glob(os.path.join(folder, "*.ppm"))):
         parsed = read_ppm(ppm)
         if not parsed:
             print("skip (not a P6 ppm): %s" % ppm)

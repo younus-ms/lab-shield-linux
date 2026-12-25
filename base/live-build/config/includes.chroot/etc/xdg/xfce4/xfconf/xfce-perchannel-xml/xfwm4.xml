@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Window controls where people coming from Windows or GNOME expect them:
+     minimise, maximise and close together at the right edge of the title bar,
+     with the window menu on the left. -->
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="title_alignment" type="string" value="center"/>
+    <property name="double_click_action" type="string" value="maximize"/>
+    <property name="scroll_workspaces" type="bool" value="false"/>
+    <property name="wrap_windows" type="bool" value="true"/>
+  </property>
+</channel>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Web browser
+Name[ar]=متصفح الإنترنت
+Comment=Browse the web
+Comment[ar]=تصفح الإنترنت
+Exec=firefox-esr
+Icon=firefox-esr
+Terminal=false

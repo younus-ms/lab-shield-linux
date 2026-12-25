@@ -1,0 +1,25 @@
+#!/bin/sh
+# Put the edition's wallpaper on whatever monitors this machine actually has.
+#
+# The monitor names differ between a VM (monitorVGA-1), a laptop panel and an
+# external screen, so the property is discovered instead of assumed: whatever
+# xfce4-desktop has created for this session gets the image.
+IMG=/usr/share/backgrounds/labshield/lab.png
+[ -f /usr/lib/shield/shield_admin.py ] && IMG=/usr/share/backgrounds/labshield/shield.png
+[ -f "$IMG" ] || exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+i=0
+while [ "$i" -lt 20 ]; do
+	props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/last-image$' || true)
+	if [ -n "$props" ]; then
+		for p in $props; do
+			xfconf-query -c xfce4-desktop -p "$p" -s "$IMG" 2>/dev/null || true
+			workspace=$(printf '%s' "$p" | sed 's|/last-image$|/image-style|')
+			xfconf-query -c xfce4-desktop -p "$workspace" -s 5 2>/dev/null || true
+		done
+		exit 0
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+exit 0

@@ -63,3 +63,16 @@ make clean
 
 يحذف `build/` و`dist/`. الكاش يُحفظ داخل `build/` لذا يُحذف أيضاً.
 
+## تصوير الشاشة بالإنجليزية والعربية / Photographing both languages
+
+الصورة تسأل عن اللغة قبل الجلسة، فتُقلع مرتين وتُصوَّر في كل مرة:
+
+```
+bash base/tools/capture-shots.sh --iso dist/lab.iso --edition lab --out shots --lang en --tag en
+bash base/tools/capture-shots.sh --iso dist/lab.iso --edition lab --out shots --lang ar --tag ar
+```
+
+`--lang` يجيب السؤال كما يجيبه إنسان (مفتاح 1 أو 2)، ثم يسجّل الدخول إلى اللوحة
+حتى تُصوَّر اللوحة نفسها لا نافذة كلمة السر. سطر `LABSHIELD-SESSION:` في السجل
+التسلسلي هو الدليل على اللغة التي قامت بها الجلسة فعلاً.
+

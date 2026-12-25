@@ -1,0 +1,9 @@
+#!/bin/sh
+# Open the edition's own panel page in the browser. The port is decided by
+# which panel is installed, so the same menu entry works on both editions.
+if [ -f /usr/lib/shield/shield_admin.py ]; then
+	URL="http://127.0.0.1:8100/"
+else
+	URL="http://127.0.0.1:8099/"
+fi
+exec firefox-esr --new-window "$URL"

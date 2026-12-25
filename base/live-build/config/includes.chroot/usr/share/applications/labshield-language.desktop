@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Language
+Name[ar]=اللغة
+Comment=Change the language of the session (English or Arabic)
+Comment[ar]=تغيير لغة الجلسة (الإنجليزية أو العربية)
+Exec=/usr/local/bin/labshield-language-switch
+Icon=preferences-desktop-locale
+Terminal=false
+Categories=Settings;

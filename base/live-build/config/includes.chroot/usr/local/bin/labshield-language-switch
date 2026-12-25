@@ -1,0 +1,38 @@
+#!/bin/sh
+# Change the session language without rebuilding anything.
+#
+# Started from the Applications menu. It asks the same question the session
+# asked at boot, saves the answer, and restarts the session so every window -
+# panel, menus, dialogs, file manager, the edition's panel page - comes back in
+# the new language. Because the live user logs in automatically, the restart is
+# immediate and does not ask for a password.
+set -u
+
+CUR=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
+case "$CUR" in en|ar) ;; *) CUR=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]') ;; esac
+case "$CUR" in en|ar) ;; *) CUR=ar ;; esac
+
+NEW=$(/usr/local/bin/labshield-language --default "$CUR")
+case "$NEW" in en|ar) ;; *) exit 0 ;; esac
+[ "$NEW" = "$CUR" ] && exit 0
+
+mkdir -p /run/labshield 2>/dev/null || true
+echo "$NEW" > /run/labshield/language
+: > /run/labshield/chosen
+echo "$NEW" > /etc/labshield/language 2>/dev/null || true
+
+if [ "$NEW" = "en" ]; then
+	MSG="The session will restart in English."
+else
+	MSG="ستُعاد الجلسة بالعربية."
+fi
+if command -v zenity >/dev/null 2>&1; then
+	zenity --info --no-wrap --title="Language / اللغة" --text="$MSG" --timeout=8 2>/dev/null || true
+fi
+
+if command -v xfce4-session-logout >/dev/null 2>&1; then
+	xfce4-session-logout --logout --fast
+else
+	pkill -u "$(id -u)" xfce4-session 2>/dev/null || true
+fi
+exit 0

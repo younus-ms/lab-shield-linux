@@ -56,8 +56,45 @@ editions/shield/live-build/ طبقة «درع»
 | `0300-lab-edition` | بناء، نسخة معمل | مستخدم labhub، وحدات systemd، nginx للمرآة والمحتوى، مصدر apt محلي، سكربت التجديد |
 | `0400-shield-hardening` | بناء، نسخة درع | قواعد auditd، sysctl، nftables، pwquality، تحديثات تلقائية، قفل الشاشة، إزالة القياس عن بعد |
 | `0500-shield-audit-panel` | بناء، نسخة درع | لوحة الإدارة ووحداتها، أدوات التصدير على PATH |
+| `0700-desktop-language` | بناء | يولّد تخطيط اللوحة من التطبيقات الموجودة فعلاً، يتحقق من الاثنين واجهةً (GTK)، من الـlocales، ومن ترجمات العربية، ويكتب `/etc/labshield/language-support` |
 | `0900-cleanup` | بناء | تنظيف السجلات والكاش، كتابة بصمة النسخة |
 | `0100-labshield-selftest` | إقلاع الجلسة الحية | يقيس الذاكرة، اللغة، الخط، المثبّت، خدمة المعمل، المرآة، تشفير LUKS، ويكتب سطراً واحداً للمنفذ التسلسلي |
+
+## اللغة وسطح المكتب
+
+السؤال عن اللغة يأتي قبل الجلسة، لا بداخلها. الجلسة التي يبدأها lightdm ليست
+`xfce` مباشرة بل `labshield` (`/usr/share/xsessions/labshield.desktop`)، و`Exec`
+فيها هو `/usr/local/bin/labshield-session`:
+
+1. يقرأ اللغة المحفوظة في `/etc/labshield/language` (الافتراضي `ar`).
+2. إن لم يكن قد اختيرت في هذا الإقلاع، يعرض `/usr/local/bin/labshield-language`:
+   نافذة GTK فيها الزرّان معاً، كل لغة مكتوبة بحروفها. النافذة تأخذ قبض لوحة
+   المفاتيح لأنها أول نافذة على الشاشة ولا مدير نوافذ بعد.
+3. يصدّر `LANG` و`LANGUAGE` و`LC_ALL`، ثم يشغّل `startxfce4` كما هو. لا صدفة
+   مخصّصة ولا مدير نوافذ مكتوب لهذا الغرض.
+4. يكتب السطر `LABSHIELD-SESSION: language=…` على المنفذ التسلسلي، وهو الدليل
+   الذي يقرأه البناء على أن الجلسة قامت فعلاً بهذه اللغة.
+
+الجواب يُحفظ في `/run/labshield/language` (هذا الإقلاع) وفي
+`/etc/labshield/language` (يبقى على جهاز مثبّت). وتغييره لاحقاً من قائمة
+التطبيقات («اللغة») يعيد تشغيل الجلسة، فلا حاجة إلى إعادة بناء.
+
+سطح المكتب نفسه إكسفس كما هو، مع تخطيط لوحة واحد يُولَّد في الخطاف `0700`:
+قائمة تطبيقات قابلة للبحث (whisker)، مشغّلات سريعة، قائمة نوافذ، منطقة إشعارات،
+ساعة. أزرار النافذة على اليمين، والسمة والأيقونات Adwaita. العربية تُقلب
+اللوحة تلقائياً إلى RTL، فلا يوجد تخطيط ثانٍ يُصان.
+
+صفحتا اللوحتين (`labhub` و`shield-admin`) تحملان كل نصّهما بالعربية
+والإنجليزية، ومنه ما وجده الفحص نفسه (`detail_ar` في `checks.py`). الخادم
+يحقن لغة الجلسة في الصفحة (`__LABSHIELD_LANG__`)، وللمستخدم مفتاح لغة في رأس
+الصفحة. `tests/test_language.py` يفشل إذا بقي نص بلا ترجمة.
+
+The language question comes before the session, not inside it. lightdm starts
+the `labshield` session entry, which asks English or Arabic, exports the
+locale, and then runs the ordinary `startxfce4`. The desktop is stock XFCE with
+one generated panel layout; Arabic mirrors it to RTL. Both panel pages carry
+every string in both languages, and the test suite fails on a missing
+translation rather than letting a half-translated screen ship.
 
 ## ما يفعله التطبيق وماذا لا يفعل
 

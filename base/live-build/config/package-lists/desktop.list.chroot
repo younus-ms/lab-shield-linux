@@ -22,3 +22,16 @@ dbus-x11
 # Arabic language pack makes its own interface Arabic too.
 firefox-esr
 firefox-esr-l10n-ar
+
+# --- a desktop that is familiar, and a language question before it starts ---
+# The whisker menu is the searchable, categorised applications menu people know
+# from Windows and from GNOME: one button, a search box, the usual categories.
+xfce4-whiskermenu-plugin
+# The chooser that asks English or Arabic before the session starts is a small
+# GTK 3 dialog; zenity is the fallback if GTK cannot be reached.
+python3-gi
+gir1.2-gtk-3.0
+zenity
+# The icon set every GTK desktop uses, so menu and panel icons look like the
+# ones a Windows or macOS user already recognises.
+adwaita-icon-theme

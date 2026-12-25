@@ -35,7 +35,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # Commands a teacher may send. Each entry: (command argv, human description).
 # Nothing is passed through a shell; the agent refuses anything not listed here.
@@ -489,9 +489,34 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
 
+def session_language():
+    """Which language the session came up in: English or Arabic.
+
+    Written by /usr/local/bin/labshield-session when the person picks a
+    language at boot. /run is this boot's answer; /etc is the one that was
+    written down, which is what an installed machine keeps.
+    """
+    # A test or a screenshot run can state the language it wants to see.
+    override = os.environ.get("LABSHIELD_LANG")
+    if override in ("en", "ar"):
+        return override
+    for path in ("/run/labshield/language", "/etc/labshield/language"):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                value = handle.read().strip()
+        except OSError:
+            continue
+        if value in ("en", "ar"):
+            return value
+    return "ar"
+
+
 def render_index():
     with open(os.path.join(HERE, "ui", "index.html"), encoding="utf-8") as handle:
-        return handle.read()
+        page = handle.read()
+    # The panel opens in the language of the session; the page's own switch can
+    # change it for this browser afterwards.
+    return page.replace("__LABSHIELD_LANG__", session_language())
 
 
 def main(argv=None):

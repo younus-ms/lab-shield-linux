@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دِرْع — لوحة إدارة الجهاز</title>
+<script>window.LABSHIELD_LANG="__LABSHIELD_LANG__";</script>
 <style>
   :root{--bg:#f4f6f8;--card:#fff;--ink:#15202b;--muted:#5c6a78;--line:#dde3e9;
     --accent:#123f6b;--ok:#177245;--warn:#9a5b12;--fail:#a3242a;--unk:#5b6672}
@@ -11,12 +12,16 @@
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:"Noto Naskh Arabic","Noto Sans Arabic","Cairo","Segoe UI",system-ui,sans-serif;
     font-size:15px;line-height:1.65}
+  html[lang="en"] body{font-family:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif}
   header{background:var(--accent);color:#fff;padding:16px 22px;display:flex;
     align-items:center;gap:16px;flex-wrap:wrap}
   header h1{margin:0;font-size:20px}
   header .sub{opacity:.85;font-size:13px}
   header .spacer{flex:1}
   header .chip{background:rgba(255,255,255,.14);border-radius:999px;padding:3px 11px;font-size:12.5px}
+  .lang{display:flex;border:1px solid rgba(255,255,255,.45);border-radius:999px;overflow:hidden}
+  .lang button{border:0;background:transparent;color:#fff;border-radius:0;padding:4px 12px;font-size:13px;opacity:.8}
+  .lang button[aria-pressed="true"]{background:#fff;color:var(--accent);opacity:1}
   main{max-width:1120px;margin:0 auto;padding:20px}
   section{background:var(--card);border:1px solid var(--line);border-radius:12px;
     padding:16px 18px;margin-bottom:16px}
@@ -27,7 +32,7 @@
   .kpi.ok b{color:var(--ok)} .kpi.warn b{color:var(--warn)}
   .kpi.fail b{color:var(--fail)} .kpi.unk b{color:var(--unk)}
   table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th,td{text-align:start;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
   th{color:var(--muted);font-size:13px;font-weight:600}
   .badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
   .badge.pass{background:#e3f2e9;color:var(--ok)}
@@ -51,36 +56,41 @@
 </head>
 <body>
 <header>
-  <h1>دِرْع</h1>
-  <span class="sub">لوحة إدارة الجهاز — ضوابط جهاز تدعم عمل المنشأة على حماية البيانات</span>
+  <h1 data-i18n="brand">دِرْع</h1>
+  <span class="sub" data-i18n="sub">لوحة إدارة الجهاز — ضوابط جهاز تدعم عمل المنشأة على حماية البيانات</span>
   <span class="spacer"></span>
+  <span class="lang" role="group" aria-label="Language">
+    <button id="lang-en" onclick="setLang('en')">English</button>
+    <button id="lang-ar" onclick="setLang('ar')">العربية</button>
+  </span>
   <span class="chip" id="sys">…</span>
 </header>
 <main>
   <section id="loginbox" style="display:none">
-    <h2>دخول المدير</h2>
+    <h2 data-i18n="login_title">دخول المدير</h2>
     <div class="row">
-      <input id="loginuser" placeholder="اسم المستخدم" autocomplete="username" autofocus>
-      <input id="loginpass" type="password" placeholder="كلمة السر" autocomplete="current-password"
+      <input id="loginuser" data-i18n-ph="user_ph" placeholder="اسم المستخدم" autocomplete="username" autofocus>
+      <input id="loginpass" type="password" data-i18n-ph="pass_ph" placeholder="كلمة السر" autocomplete="current-password"
              onkeydown="if(event.key==='Enter'){submitLogin()}">
-      <button class="primary" onclick="submitLogin()">دخول</button>
+      <button class="primary" onclick="submitLogin()" data-i18n="login_btn">دخول</button>
     </div>
-    <div class="muted" id="loginmsg">كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.</div>
+    <div class="muted" id="loginmsg" data-i18n="login_hint">كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.</div>
   </section>
 
   <section>
-    <h2>حالة الضوابط</h2>
+    <h2 data-i18n="controls">حالة الضوابط</h2>
     <div class="kpis">
-      <div class="kpi ok"><b id="k-pass">0</b><span class="muted">مطبّق</span></div>
-      <div class="kpi warn"><b id="k-warn">0</b><span class="muted">تحتاج مراجعة</span></div>
-      <div class="kpi fail"><b id="k-fail">0</b><span class="muted">غير مطبّق</span></div>
-      <div class="kpi unk"><b id="k-unknown">0</b><span class="muted">غير معروف</span></div>
+      <div class="kpi ok"><b id="k-pass">0</b><span class="muted" data-i18n="k_pass">مطبّق</span></div>
+      <div class="kpi warn"><b id="k-warn">0</b><span class="muted" data-i18n="k_warn">تحتاج مراجعة</span></div>
+      <div class="kpi fail"><b id="k-fail">0</b><span class="muted" data-i18n="k_fail">غير مطبّق</span></div>
+      <div class="kpi unk"><b id="k-unknown">0</b><span class="muted" data-i18n="k_unknown">غير معروف</span></div>
     </div>
     <table style="margin-top:12px">
-      <thead><tr><th>الضابط</th><th>الحالة</th><th>ما وجده الفحص</th></tr></thead>
-      <tbody id="checks"><tr><td colspan="3" class="muted">جارٍ الفحص…</td></tr></tbody>
+      <thead><tr><th data-i18n="th_control">الضابط</th><th data-i18n="th_status">الحالة</th>
+        <th data-i18n="th_finding">ما وجده الفحص</th></tr></thead>
+      <tbody id="checks"><tr><td colspan="3" class="muted" data-i18n="checking_rows">جارٍ الفحص…</td></tr></tbody>
     </table>
-    <div class="note">
+    <div class="note" data-i18n="note">
       هذه الضوابط أدوات على الجهاز (تشفير، تدقيق، إزالة القياس عن بعد، حسابات محلية).
       وجودها لا يعني أن المنشأة ممتثلة لقانون حماية البيانات الشخصية 151 لسنة 2020،
       ولا يُعد شهادة. التزامات المنشأة نفسها مذكورة في الملحق العربي.
@@ -88,35 +98,144 @@
   </section>
 
   <section>
-    <h2>تصدير سجلات التدقيق</h2>
+    <h2 data-i18n="export_section">تصدير سجلات التدقيق</h2>
     <div class="row" style="margin-bottom:10px">
-      <button class="primary" onclick="doExport()">تصدير حزمة جديدة</button>
+      <button class="primary" onclick="doExport()" data-i18n="export_btn">تصدير حزمة جديدة</button>
       <span class="muted" id="export-note"></span>
     </div>
     <table>
-      <thead><tr><th>الحزمة</th><th>الحجم</th><th>التاريخ</th><th>التحقق</th></tr></thead>
-      <tbody id="exports"><tr><td colspan="4" class="muted">لا حزم بعد</td></tr></tbody>
+      <thead><tr><th data-i18n="th_bundle">الحزمة</th><th data-i18n="th_size">الحجم</th>
+        <th data-i18n="th_date">التاريخ</th><th data-i18n="th_verify">التحقق</th></tr></thead>
+      <tbody id="exports"><tr><td colspan="4" class="muted" data-i18n="no_bundles">لا حزم بعد</td></tr></tbody>
     </table>
   </section>
 
   <section>
-    <h2>آخر أحداث التدقيق</h2>
+    <h2 data-i18n="audit_section">آخر أحداث التدقيق</h2>
     <pre id="audit">…</pre>
   </section>
 
   <section>
-    <h2>إعدادات اللوحة</h2>
+    <h2 data-i18n="settings_section">إعدادات اللوحة</h2>
     <div class="row">
-      <input id="org" placeholder="اسم المنشأة">
-      <input id="note" placeholder="ملاحظة إدارية">
-      <button onclick="saveSettings()">حفظ</button>
+      <input id="org" data-i18n-ph="org_ph" placeholder="اسم المنشأة">
+      <input id="note" data-i18n-ph="note_ph" placeholder="ملاحظة إدارية">
+      <button onclick="saveSettings()" data-i18n="save">حفظ</button>
     </div>
   </section>
 
-  <div class="foot">دِرْع — نسخة 0.1.0 · كل إجراء في هذه اللوحة يُسجَّل</div>
+  <div class="foot" data-i18n="footer">دِرْع — نسخة 0.2.0 · كل إجراء في هذه اللوحة يُسجَّل</div>
 </main>
 <script>
-const LABEL = {pass:'مطبّق', warn:'تحتاج مراجعة', fail:'غير مطبّق', unknown:'غير معروف'};
+// Every visible string, including the finding under each control, is written
+// out in the language on screen. Nothing here is translated on the fly by a
+// machine: the Arabic finding comes from the check itself (detail_ar), so an
+// Arabic panel never carries an English sentence in the middle of it.
+const I18N = {
+  ar: {
+    title: "دِرْع — لوحة إدارة الجهاز",
+    brand: "دِرْع",
+    sub: "لوحة إدارة الجهاز — ضوابط جهاز تدعم عمل المنشأة على حماية البيانات",
+    login_title: "دخول المدير",
+    user_ph: "اسم المستخدم", pass_ph: "كلمة السر", login_btn: "دخول",
+    login_hint: "كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.",
+    checking: "جارٍ التحقق…",
+    bad_login: "اسم المستخدم أو كلمة السر غير صحيحة",
+    controls: "حالة الضوابط",
+    k_pass: "مطبّق", k_warn: "تحتاج مراجعة", k_fail: "غير مطبّق", k_unknown: "غير معروف",
+    th_control: "الضابط", th_status: "الحالة", th_finding: "ما وجده الفحص",
+    checking_rows: "جارٍ الفحص…",
+    note: "هذه الضوابط أدوات على الجهاز (تشفير، تدقيق، إزالة القياس عن بعد، حسابات محلية). وجودها لا يعني أن المنشأة ممتثلة لقانون حماية البيانات الشخصية 151 لسنة 2020، ولا يُعد شهادة. التزامات المنشأة نفسها مذكورة في الملحق العربي.",
+    export_section: "تصدير سجلات التدقيق",
+    export_btn: "تصدير حزمة جديدة",
+    th_bundle: "الحزمة", th_size: "الحجم", th_date: "التاريخ", th_verify: "التحقق",
+    verify_btn: "تحقق", download_btn: "تنزيل",
+    no_bundles: "لا حزم بعد",
+    audit_section: "آخر أحداث التدقيق",
+    no_audit: "لا سجلات في هذا المسار",
+    settings_section: "إعدادات اللوحة",
+    org_ph: "اسم المنشأة", note_ph: "ملاحظة إدارية", save: "حفظ",
+    footer: "دِرْع — نسخة 0.2.0 · كل إجراء في هذه اللوحة يُسجَّل",
+    export_ok: "تم التصدير: {name} ({n} سجل)",
+    export_fail: "فشل التصدير: ",
+    verify_ok: "الحزمة سليمة: البصمات مطابقة",
+    verify_bad: "مشكلة في الحزمة: ",
+    read_failed: "تعذّر قراءة حالة الضوابط ({err}) — حدّث الصفحة، وإن تكرر فافحص shield-admin في سجل النظام",
+    status_pass: "مطبّق", status_warn: "تحتاج مراجعة", status_fail: "غير مطبّق", status_unknown: "غير معروف"
+  },
+  en: {
+    title: "Shield — device administration",
+    brand: "Shield",
+    sub: "Device administration — device controls that support the organisation's data protection work",
+    login_title: "Administrator sign-in",
+    user_ph: "Username", pass_ph: "Password", login_btn: "Sign in",
+    login_hint: "The password is generated at first boot and printed in the system log.",
+    checking: "Checking…",
+    bad_login: "Wrong username or password",
+    controls: "Control status",
+    k_pass: "applied", k_warn: "needs review", k_fail: "not applied", k_unknown: "unknown",
+    th_control: "Control", th_status: "Status", th_finding: "What the check found",
+    checking_rows: "Checking…",
+    note: "These are device controls (encryption, auditing, telemetry removal, local accounts). Their presence does not mean the organisation complies with Personal Data Protection Law 151 of 2020, and is not a certificate. The organisation's own obligations are listed in the Arabic appendix.",
+    export_section: "Audit log export",
+    export_btn: "Export a new bundle",
+    th_bundle: "Bundle", th_size: "Size", th_date: "Date", th_verify: "Verify",
+    verify_btn: "Verify", download_btn: "Download",
+    no_bundles: "No bundles yet",
+    audit_section: "Latest audit events",
+    no_audit: "No entries in this path",
+    settings_section: "Panel settings",
+    org_ph: "Organisation", note_ph: "Administrative note", save: "Save",
+    footer: "Shield — version 0.2.0 · every action in this panel is logged",
+    export_ok: "Exported: {name} ({n} records)",
+    export_fail: "Export failed: ",
+    verify_ok: "Bundle is intact: checksums match",
+    verify_bad: "Problem in the bundle: ",
+    read_failed: "Could not read the control state ({err}) — reload the page, and if it happens again check shield-admin in the system log",
+    status_pass: "applied", status_warn: "needs review", status_fail: "not applied", status_unknown: "unknown"
+  }
+};
+
+let LANG = (function(){
+  const stored = localStorage.getItem('labshield.lang');
+  if (stored === 'en' || stored === 'ar') return stored;
+  if (window.LABSHIELD_LANG === 'en' || window.LABSHIELD_LANG === 'ar') return window.LABSHIELD_LANG;
+  return 'ar';
+})();
+
+function t(key, vars){
+  let s = (I18N[LANG] && I18N[LANG][key]) || I18N.ar[key] || key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.replace('{' + k + '}', vars[k]); });
+  return s;
+}
+
+function applyStatic(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.getElementById('lang-ar').setAttribute('aria-pressed', LANG === 'ar');
+  document.getElementById('lang-en').setAttribute('aria-pressed', LANG === 'en');
+}
+
+function setLang(lang){
+  if (lang !== 'en' && lang !== 'ar') return;
+  LANG = lang;
+  localStorage.setItem('labshield.lang', lang);
+  applyStatic();
+  refresh();
+}
+
+function checkTitle(c){
+  return LANG === 'ar' ? (c.title_ar || c.title_en || '') : (c.title_en || c.title_ar || '');
+}
+function checkDetail(c){
+  if (LANG === 'ar') return c.detail_ar || c.detail || '';
+  return c.detail || '';
+}
+function statusLabel(value){ return t('status_' + value) || value; }
+
 async function api(path, options){
   const res = await fetch(path, Object.assign({credentials:'same-origin'}, options||{}));
   if(!res.ok) throw new Error(res.status);
@@ -124,18 +243,18 @@ async function api(path, options){
 }
 function showLogin(){
   document.getElementById('loginbox').style.display = '';
-  document.getElementById('loginmsg').textContent = 'كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.';
+  document.getElementById('loginmsg').textContent = t('login_hint');
   const u = document.getElementById('loginuser');
   if (u) u.focus();
 }
 async function submitLogin(){
   const msg = document.getElementById('loginmsg');
-  msg.textContent = 'جارٍ التحقق…';
+  msg.textContent = t('checking');
   const res = await fetch('/api/login', {method:'POST', credentials:'same-origin',
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify({user: document.getElementById('loginuser').value,
                           password: document.getElementById('loginpass').value})});
-  if (!res.ok) { msg.textContent = 'اسم المستخدم أو كلمة السر غير صحيحة'; return; }
+  if (!res.ok) { msg.textContent = t('bad_login'); return; }
   document.getElementById('loginbox').style.display = 'none';
   document.getElementById('loginpass').value = '';
   await refresh();
@@ -147,13 +266,10 @@ async function refresh(){
     s = await api('/api/state');
   } catch (err) {
     if (String(err.message) === '401') { showLogin(); return; }
-    // Say so instead of leaving the table reading "جارٍ الفحص..." for ever.
-    // A panel that looks like it is still checking when it has actually failed
-    // is worse than one that admits it could not read the machine.
+    // Say so instead of leaving the table reading "checking…" for ever.
     for (const k of ['pass','warn','fail','unknown']) document.getElementById('k-'+k).textContent = '—';
     document.getElementById('checks').innerHTML =
-      '<tr><td colspan="3" class="muted">تعذّر قراءة حالة الضوابط (' + esc(err.message) +
-      ') — حدّث الصفحة، وإن تكرر فافحص shield-admin في سجل النظام</td></tr>';
+      '<tr><td colspan="3" class="muted">' + esc(t('read_failed', {err: err.message})) + '</td></tr>';
     return;
   }
   document.getElementById('k-pass').textContent = s.summary.pass||0;
@@ -163,35 +279,41 @@ async function refresh(){
   document.getElementById('sys').textContent = (s.system.hostname||'') + ' · ' + (s.system.os||'');
   document.getElementById('checks').innerHTML = s.checks.map(c => `
     <tr>
-      <td>${esc(c.title_ar)}<div class="muted">${esc(c.title_en)}</div></td>
-      <td><span class="badge ${c.status}">${LABEL[c.status]||c.status}</span></td>
-      <td dir="auto">${esc(c.detail)}</td>
+      <td>${esc(checkTitle(c))}</td>
+      <td><span class="badge ${c.status}">${esc(statusLabel(c.status))}</span></td>
+      <td dir="auto">${esc(checkDetail(c))}</td>
     </tr>`).join('');
   document.getElementById('exports').innerHTML = s.exports.map(e => `
     <tr>
       <td dir="ltr" style="text-align:left">${esc(e.name)}</td>
       <td>${(e.size/1024).toFixed(1)} KB</td><td>${esc(e.mtime)}</td>
-      <td><button onclick="verify('${esc(e.name)}')">تحقق</button>
-          <a href="/api/download/${encodeURIComponent(e.name)}"><button>تنزيل</button></a></td>
-    </tr>`).join('') || '<tr><td colspan="4" class="muted">لا حزم بعد</td></tr>';
+      <td><button onclick="verify('${esc(e.name)}')">${esc(t('verify_btn'))}</button>
+          <a href="/api/download/${encodeURIComponent(e.name)}"><button>${esc(t('download_btn'))}</button></a></td>
+    </tr>`).join('') || '<tr><td colspan="4" class="muted">' + esc(t('no_bundles')) + '</td></tr>';
   document.getElementById('org').value = s.settings.organisation || '';
   document.getElementById('note').value = s.settings.admin_note || '';
   const audit = await api('/api/audit?limit=25');
-  document.getElementById('audit').textContent = audit.lines.length ? audit.lines.join('\n') : 'لا سجلات في هذا المسار';
+  const box = document.getElementById('audit');
+  box.textContent = audit.lines.length ? audit.lines.join('\n') : t('no_audit');
+  // The log itself is English tool output and reads left to right; the empty
+  // message is prose in the language on screen and has to read the right way
+  // round, or it is clipped at the edge of the box.
+  box.dir = audit.lines.length ? 'ltr' : (LANG === 'ar' ? 'rtl' : 'ltr');
+  box.style.textAlign = audit.lines.length ? 'left' : (LANG === 'ar' ? 'right' : 'left');
 }
 async function doExport(){
   const note = document.getElementById('export-note');
   note.textContent = '…';
   try{
     const r = await api('/api/export', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
-    note.textContent = 'تم التصدير: ' + r.name + ' (' + r.records + ' سجل)';
+    note.textContent = t('export_ok', {name: r.name, n: r.records});
     refresh();
-  }catch(e){ note.textContent = 'فشل التصدير: ' + e.message; }
+  }catch(e){ note.textContent = t('export_fail') + e.message; }
 }
 async function verify(name){
   const r = await api('/api/verify', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({name})});
-  alert(r.ok ? 'الحزمة سليمة: البصمات مطابقة' : 'مشكلة في الحزمة: ' + JSON.stringify(r.problems||r.error));
+  alert(r.ok ? t('verify_ok') : t('verify_bad') + JSON.stringify(r.problems||r.error));
 }
 async function saveSettings(){
   await api('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
@@ -199,9 +321,9 @@ async function saveSettings(){
                           admin_note: document.getElementById('note').value})});
   refresh();
 }
+applyStatic();
 refresh();
 setInterval(refresh, 30000);
 </script>
 </body>
 </html>
-

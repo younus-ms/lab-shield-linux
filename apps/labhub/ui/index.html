@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مِعْمَل — إدارة المعمل</title>
+<script>window.LABSHIELD_LANG="__LABSHIELD_LANG__";</script>
 <style>
   :root{
     --bg:#f5f6f8; --card:#ffffff; --ink:#16202b; --muted:#5d6b7a;
@@ -14,18 +15,23 @@
   body{margin:0;background:var(--bg);color:var(--ink);
     font-family:"Noto Naskh Arabic","Noto Sans Arabic","Cairo","Segoe UI",system-ui,sans-serif;
     font-size:15px;line-height:1.65}
+  html[lang="en"] body{font-family:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif}
   header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 22px;
     display:flex;align-items:center;gap:18px;flex-wrap:wrap}
   header h1{margin:0;font-size:20px;letter-spacing:.3px}
   header .sub{color:var(--muted);font-size:13px}
+  header .spacer{flex:1}
   .pill{background:#eef2f5;border:1px solid var(--line);border-radius:999px;
     padding:3px 11px;font-size:13px;color:var(--muted)}
+  .lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+  .lang button{border:0;background:#fff;border-radius:0;padding:4px 12px;font-size:13px;color:var(--muted)}
+  .lang button[aria-pressed="true"]{background:var(--accent);color:#fff}
   main{max-width:1180px;margin:0 auto;padding:20px}
   section{background:var(--card);border:1px solid var(--line);border-radius:12px;
     padding:16px 18px;margin-bottom:16px}
   section h2{margin:0 0 12px;font-size:16px;color:var(--accent-2)}
   table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
   th{color:var(--muted);font-weight:600;font-size:13px}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--off);margin-inline-end:6px}
   .dot.on{background:var(--ok)}
@@ -49,75 +55,212 @@
 </head>
 <body>
 <header>
-  <h1>مِعْمَل</h1>
-  <span class="sub">إدارة معمل الحاسوب من جهاز واحد</span>
+  <h1 data-i18n="brand">مِعْمَل</h1>
+  <span class="sub" data-i18n="tagline">إدارة معمل الحاسوب من جهاز واحد</span>
   <span class="pill" id="stats">…</span>
   <span class="pill" id="version">labhub</span>
+  <span class="spacer"></span>
+  <span class="lang" role="group" aria-label="Language">
+    <button id="lang-en" onclick="setLang('en')">English</button>
+    <button id="lang-ar" onclick="setLang('ar')">العربية</button>
+  </span>
 </header>
 <main>
   <section>
-    <h2>الأجهزة</h2>
+    <h2 data-i18n="machines">الأجهزة</h2>
     <div class="grid" style="margin-bottom:12px">
-      <div class="kpi"><b id="k-machines">0</b><span class="muted">أجهزة مسجّلة</span></div>
-      <div class="kpi"><b id="k-online">0</b><span class="muted">متصلة الآن</span></div>
-      <div class="kpi"><b id="k-commands">0</b><span class="muted">أوامر مرسلة</span></div>
+      <div class="kpi"><b id="k-machines">0</b><span class="muted" data-i18n="kpi_machines">أجهزة مسجّلة</span></div>
+      <div class="kpi"><b id="k-online">0</b><span class="muted" data-i18n="kpi_online">متصلة الآن</span></div>
+      <div class="kpi"><b id="k-commands">0</b><span class="muted" data-i18n="kpi_commands">أوامر مرسلة</span></div>
     </div>
     <div class="row" style="margin-bottom:10px">
       <select id="target">
-        <option value="all">كل الأجهزة</option>
+        <option value="all" data-i18n="all_machines">كل الأجهزة</option>
       </select>
       <select id="kind"></select>
-      <button class="primary" onclick="sendCommand()">تنفيذ</button>
+      <button class="primary" onclick="sendCommand()" data-i18n="run">تنفيذ</button>
       <span class="muted" id="send-note"></span>
     </div>
     <table>
       <thead><tr>
-        <th>الجهاز</th><th>القاعة</th><th>الحالة</th><th>الذاكرة</th>
-        <th>مساحة حرة</th><th>المستخدم</th><th>آخر ظهور</th><th>أوامر</th>
+        <th data-i18n="th_device">الجهاز</th><th data-i18n="th_room">القاعة</th>
+        <th data-i18n="th_state">الحالة</th><th data-i18n="th_ram">الذاكرة</th>
+        <th data-i18n="th_disk">مساحة حرة</th><th data-i18n="th_user">المستخدم</th>
+        <th data-i18n="th_seen">آخر ظهور</th><th data-i18n="th_commands">أوامر</th>
       </tr></thead>
-      <tbody id="machines"><tr><td colspan="8" class="muted">جارٍ التحميل…</td></tr></tbody>
+      <tbody id="machines"><tr><td colspan="8" class="muted" data-i18n="loading">جارٍ التحميل…</td></tr></tbody>
     </table>
   </section>
 
   <section>
-    <h2>سجل الأوامر</h2>
+    <h2 data-i18n="command_log">سجل الأوامر</h2>
     <table>
-      <thead><tr><th>#</th><th>الهدف</th><th>الأمر</th><th>الوقت</th><th>الحالة</th><th>النتائج</th></tr></thead>
-      <tbody id="commands"><tr><td colspan="6" class="muted">لا أوامر بعد</td></tr></tbody>
+      <thead><tr><th>#</th><th data-i18n="th_target">الهدف</th><th data-i18n="th_command">الأمر</th>
+        <th data-i18n="th_time">الوقت</th><th data-i18n="th_status">الحالة</th>
+        <th data-i18n="th_results">النتائج</th></tr></thead>
+      <tbody id="commands"><tr><td colspan="6" class="muted" data-i18n="no_commands">لا أوامر بعد</td></tr></tbody>
     </table>
     <pre id="output" style="display:none"></pre>
   </section>
 
   <section>
-    <h2>المحتوى التعليمي والمرآة</h2>
+    <h2 data-i18n="content_section">المحتوى التعليمي والمرآة</h2>
     <div class="row" style="margin-bottom:10px">
-      <input id="content-name" placeholder="اسم المقرر أو الحزمة" style="min-width:240px">
+      <input id="content-name" data-i18n-ph="content_name_ph" placeholder="اسم المقرر أو الحزمة" style="min-width:240px">
       <input id="content-path" placeholder="/srv/labhub/content/…" style="min-width:300px" dir="ltr">
-      <button onclick="addContent()">إضافة</button>
+      <button onclick="addContent()" data-i18n="add">إضافة</button>
     </div>
     <table>
-      <thead><tr><th>الاسم</th><th>المسار</th><th>الحجم</th><th>البصمة</th></tr></thead>
-      <tbody id="contents"><tr><td colspan="4" class="muted">لا محتوى مسجّل</td></tr></tbody>
+      <thead><tr><th data-i18n="th_name">الاسم</th><th data-i18n="th_path">المسار</th>
+        <th data-i18n="th_size">الحجم</th><th data-i18n="th_digest">البصمة</th></tr></thead>
+      <tbody id="contents"><tr><td colspan="4" class="muted" data-i18n="no_content">لا محتوى مسجّل</td></tr></tbody>
     </table>
   </section>
 
   <section>
-    <h2>حسابات الطلاب</h2>
+    <h2 data-i18n="students">حسابات الطلاب</h2>
     <div class="row" style="margin-bottom:10px">
-      <input id="prov-user" placeholder="اسم المستخدم" dir="ltr">
-      <input id="prov-name" placeholder="الاسم الكامل">
-      <button onclick="addProvision()">تجهيز الحساب</button>
-      <span class="muted">تُنشأ الحسابات على الأجهزة عند تنفيذ أمر التجهيز.</span>
+      <input id="prov-user" data-i18n-ph="prov_user_ph" placeholder="اسم المستخدم" dir="ltr">
+      <input id="prov-name" data-i18n-ph="prov_name_ph" placeholder="الاسم الكامل">
+      <button onclick="addProvision()" data-i18n="provision">تجهيز الحساب</button>
+      <span class="muted" data-i18n="prov_note">تُنشأ الحسابات على الأجهزة عند تنفيذ أمر التجهيز.</span>
     </div>
     <table>
-      <thead><tr><th>المستخدم</th><th>الاسم</th><th>المجموعة</th><th>الوقت</th></tr></thead>
-      <tbody id="provisions"><tr><td colspan="4" class="muted">لا حسابات</td></tr></tbody>
+      <thead><tr><th data-i18n="th_user">المستخدم</th><th data-i18n="th_name">الاسم</th>
+        <th data-i18n="th_group">المجموعة</th><th data-i18n="th_time">الوقت</th></tr></thead>
+      <tbody id="provisions"><tr><td colspan="4" class="muted" data-i18n="no_accounts">لا حسابات</td></tr></tbody>
     </table>
   </section>
 
-  <div class="foot">مِعْمَل — نسخة داخلية 0.1.0 · كل عملية تُسجَّل في سجل التدقيق</div>
+  <div class="foot" id="foot" data-i18n="footer">مِعْمَل — نسخة داخلية 0.2.0 · كل عملية تُسجَّل في سجل التدقيق</div>
 </main>
 <script>
+// Every string on this page exists in both languages; switching redraws the
+// whole page, so a screen is never half Arabic and half English. The server
+// tells the page which language the session came up in (window.LABSHIELD_LANG),
+// and a choice made here is remembered for this browser.
+const I18N = {
+  ar: {
+    title: "مِعْمَل — إدارة المعمل",
+    brand: "مِعْمَل",
+    tagline: "إدارة معمل الحاسوب من جهاز واحد",
+    machines: "الأجهزة",
+    kpi_machines: "أجهزة مسجّلة",
+    kpi_online: "متصلة الآن",
+    kpi_commands: "أوامر مرسلة",
+    all_machines: "كل الأجهزة",
+    room: "قاعة",
+    run: "تنفيذ",
+    th_device: "الجهاز", th_room: "القاعة", th_state: "الحالة", th_ram: "الذاكرة",
+    th_disk: "مساحة حرة", th_user: "المستخدم", th_seen: "آخر ظهور", th_commands: "أوامر",
+    th_target: "الهدف", th_command: "الأمر", th_time: "الوقت", th_status: "الحالة", th_results: "النتائج",
+    th_name: "الاسم", th_path: "المسار", th_size: "الحجم", th_digest: "البصمة", th_group: "المجموعة",
+    loading: "جارٍ التحميل…",
+    no_machines: "لا أجهزة بعد — شغّل الوكيل على أجهزة المعمل",
+    online: "متصل", offline: "غير متصل",
+    online_pill: "{online} / {total} متصل",
+    command_log: "سجل الأوامر",
+    no_commands: "لا أوامر بعد",
+    show: "عرض",
+    content_section: "المحتوى التعليمي والمرآة",
+    content_name_ph: "اسم المقرر أو الحزمة",
+    add: "إضافة",
+    no_content: "لا محتوى مسجّل",
+    students: "حسابات الطلاب",
+    prov_user_ph: "اسم المستخدم", prov_name_ph: "الاسم الكامل",
+    provision: "تجهيز الحساب",
+    prov_note: "تُنشأ الحسابات على الأجهزة عند تنفيذ أمر التجهيز.",
+    no_accounts: "لا حسابات",
+    sent: "أُرسل الأمر، بانتظار الأجهزة",
+    failed: "فشل: ",
+    no_results: "لم تصل نتائج بعد",
+    ago_now: "الآن", ago_min: "{n} دقيقة", ago_hour: "{n} ساعة", ago_day: "{n} يوم",
+    status_pending: "بالانتظار", status_done: "تم",
+    footer: "مِعْمَل — نسخة داخلية 0.2.0 · كل عملية تُسجَّل في سجل التدقيق"
+  },
+  en: {
+    title: "Lab — lab management",
+    brand: "Lab",
+    tagline: "Manage the computer lab from one machine",
+    machines: "Machines",
+    kpi_machines: "registered machines",
+    kpi_online: "online now",
+    kpi_commands: "commands sent",
+    all_machines: "All machines",
+    room: "Room",
+    run: "Run",
+    th_device: "Device", th_room: "Room", th_state: "State", th_ram: "Memory",
+    th_disk: "Free space", th_user: "User", th_seen: "Last seen", th_commands: "Commands",
+    th_target: "Target", th_command: "Command", th_time: "Time", th_status: "Status", th_results: "Results",
+    th_name: "Name", th_path: "Path", th_size: "Size", th_digest: "Checksum", th_group: "Group",
+    loading: "Loading…",
+    no_machines: "No machines yet — run the agent on the lab machines",
+    online: "online", offline: "offline",
+    online_pill: "{online} / {total} online",
+    command_log: "Command log",
+    no_commands: "No commands yet",
+    show: "Show",
+    content_section: "Course content and mirror",
+    content_name_ph: "Course or package name",
+    add: "Add",
+    no_content: "No content registered",
+    students: "Student accounts",
+    prov_user_ph: "Username", prov_name_ph: "Full name",
+    provision: "Create account",
+    prov_note: "Accounts are created on the machines when the provisioning command runs.",
+    no_accounts: "No accounts",
+    sent: "Command sent, waiting for the machines",
+    failed: "Failed: ",
+    no_results: "No results yet",
+    ago_now: "just now", ago_min: "{n} min", ago_hour: "{n} h", ago_day: "{n} d",
+    status_pending: "pending", status_done: "done",
+    footer: "Lab — internal build 0.2.0 · every operation is written to the audit log"
+  }
+};
+
+let LANG = (function(){
+  const stored = localStorage.getItem('labshield.lang');
+  if (stored === 'en' || stored === 'ar') return stored;
+  if (window.LABSHIELD_LANG === 'en' || window.LABSHIELD_LANG === 'ar') return window.LABSHIELD_LANG;
+  return 'ar';
+})();
+
+function t(key, vars){
+  let s = (I18N[LANG] && I18N[LANG][key]) || (I18N.ar[key]) || key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.replace('{' + k + '}', vars[k]); });
+  return s;
+}
+
+function applyStatic(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.getElementById('lang-ar').setAttribute('aria-pressed', LANG === 'ar');
+  document.getElementById('lang-en').setAttribute('aria-pressed', LANG === 'en');
+}
+
+function setLang(lang){
+  if (lang !== 'en' && lang !== 'ar') return;
+  LANG = lang;
+  localStorage.setItem('labshield.lang', lang);
+  applyStatic();
+  // The command list is filled from the server with bilingual labels; rebuild it
+  // so the select does not keep the previous language.
+  document.getElementById('kind').innerHTML = '';
+  refresh();
+}
+
+// The server sends each command's label as "العربية / english"; take the half
+// that matches the language on screen.
+function label(text){
+  if (!text) return '';
+  const parts = String(text).split(' / ');
+  if (parts.length < 2) return text;
+  return LANG === 'ar' ? parts[0] : parts.slice(1).join(' / ');
+}
+
 async function api(path, options){
   const res = await fetch(path, Object.assign({credentials:'same-origin'}, options||{}));
   if(!res.ok) throw new Error(res.status + ' ' + res.statusText);
@@ -126,38 +269,45 @@ async function api(path, options){
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function ago(ts){
   if(!ts) return '—';
-  const t = Date.parse(ts.replace(' ','T'));
-  if(isNaN(t)) return esc(ts);
-  const d = Math.round((Date.now()-t)/1000);
-  if(d < 90) return 'الآن';
-  if(d < 3600) return Math.round(d/60)+' دقيقة';
-  if(d < 86400) return Math.round(d/3600)+' ساعة';
-  return Math.round(d/86400)+' يوم';
+  const t0 = Date.parse(ts.replace(' ','T'));
+  if(isNaN(t0)) return esc(ts);
+  const d = Math.round((Date.now()-t0)/1000);
+  if(d < 90) return t('ago_now');
+  if(d < 3600) return t('ago_min', {n: Math.round(d/60)});
+  if(d < 86400) return t('ago_hour', {n: Math.round(d/3600)});
+  return t('ago_day', {n: Math.round(d/86400)});
+}
+function statusLabel(value){
+  const key = 'status_' + String(value||'').toLowerCase();
+  return (I18N[LANG] && I18N[LANG][key]) || value;
 }
 function online(m){
-  const t = Date.parse((m.last_seen||'').replace(' ','T'));
-  return !isNaN(t) && (Date.now()-t) < 120000;
+  const t0 = Date.parse((m.last_seen||'').replace(' ','T'));
+  return !isNaN(t0) && (Date.now()-t0) < 120000;
 }
 async function refresh(){
   const s = await api('/api/admin/state');
   document.getElementById('k-machines').textContent = s.stats.machines;
   document.getElementById('k-online').textContent = s.stats.online;
   document.getElementById('k-commands').textContent = s.commands.length;
-  document.getElementById('stats').textContent = s.stats.online + ' / ' + s.stats.machines + ' متصل';
+  document.getElementById('stats').textContent =
+    t('online_pill', {online: s.stats.online, total: s.stats.machines});
   const target = document.getElementById('target');
   const current = target.value;
-  target.innerHTML = '<option value="all">كل الأجهزة</option>';
+  target.innerHTML = '<option value="all">' + esc(t('all_machines')) + '</option>';
   const rooms = new Set();
   s.machines.forEach(m => { if(m.room) rooms.add(m.room); });
-  rooms.forEach(r => { const o = document.createElement('option'); o.value='room:'+r; o.textContent='قاعة '+r; target.appendChild(o); });
-  s.machines.forEach(m => { const o = document.createElement('option'); o.value='id:'+m.id; o.textContent=m.hostname; target.appendChild(o); });
+  rooms.forEach(r => { const o = document.createElement('option'); o.value='room:'+r;
+    o.textContent = t('room') + ' ' + r; target.appendChild(o); });
+  s.machines.forEach(m => { const o = document.createElement('option'); o.value='id:'+m.id;
+    o.textContent=m.hostname; target.appendChild(o); });
   target.value = current || 'all';
   if(!target.value) target.value = 'all';
 
   const kind = document.getElementById('kind');
   if(!kind.options.length){
-    Object.entries(s.allowed).forEach(([k,label]) => {
-      const o = document.createElement('option'); o.value=k; o.textContent=label; kind.appendChild(o);
+    Object.entries(s.allowed).forEach(([k,v]) => {
+      const o = document.createElement('option'); o.value=k; o.textContent=label(v); kind.appendChild(o);
     });
   }
 
@@ -165,31 +315,32 @@ async function refresh(){
     <tr>
       <td dir="ltr" style="text-align:left">${esc(m.hostname)}</td>
       <td>${esc(m.room) || '<span class="muted">—</span>'}</td>
-      <td><span class="dot ${online(m)?'on':''}"></span>${online(m)?'متصل':'غير متصل'}</td>
+      <td><span class="dot ${online(m)?'on':''}"></span>${online(m)?esc(t('online')):esc(t('offline'))}</td>
       <td>${m.ram_mb? (m.ram_mb/1024).toFixed(1)+' GB':'—'}</td>
       <td>${m.disk_free_mb? (m.disk_free_mb/1024).toFixed(1)+' GB':'—'}</td>
       <td>${esc(m.logged_user)||'—'}</td>
       <td>${ago(m.last_seen)}</td>
-      <td><button onclick="one(${m.id})">معلومات</button></td>
-    </tr>`).join('') || '<tr><td colspan="8" class="muted">لا أجهزة بعد — شغّل الوكيل على أجهزة المعمل</td></tr>';
+      <td><button onclick="one(${m.id})">${esc(t('info_short'))}</button></td>
+    </tr>`).join('') ||
+    '<tr><td colspan="8" class="muted">' + esc(t('no_machines')) + '</td></tr>';
 
   document.getElementById('commands').innerHTML = s.commands.map(c => `
     <tr>
-      <td>${c.id}</td><td>${esc(c.target)}</td><td>${esc(c.kind)}</td>
-      <td>${esc(c.created_at)}</td><td><span class="tag">${esc(c.status)}</span></td>
-      <td><button onclick="showResults(${c.id})">عرض</button></td>
-    </tr>`).join('') || '<tr><td colspan="6" class="muted">لا أوامر بعد</td></tr>';
+      <td>${c.id}</td><td>${esc(c.target)}</td><td>${esc(label(c.kind))}</td>
+      <td>${esc(c.created_at)}</td><td><span class="tag">${esc(statusLabel(c.status))}</span></td>
+      <td><button onclick="showResults(${c.id})">${esc(t('show'))}</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">' + esc(t('no_commands')) + '</td></tr>';
 
   document.getElementById('contents').innerHTML = s.contents.map(c => `
     <tr><td>${esc(c.name)}</td><td dir="ltr" style="text-align:left">${esc(c.path)}</td>
     <td>${c.size_bytes? (c.size_bytes/1048576).toFixed(1)+' MB':'—'}</td>
     <td dir="ltr" style="text-align:left">${esc((c.sha256||'').slice(0,16))}</td></tr>`)
-    .join('') || '<tr><td colspan="4" class="muted">لا محتوى مسجّل</td></tr>';
+    .join('') || '<tr><td colspan="4" class="muted">' + esc(t('no_content')) + '</td></tr>';
 
   document.getElementById('provisions').innerHTML = s.provisions.map(p => `
     <tr><td dir="ltr" style="text-align:left">${esc(p.username)}</td><td>${esc(p.full_name)}</td>
     <td>${esc(p.group_name)}</td><td>${esc(p.created_at)}</td></tr>`)
-    .join('') || '<tr><td colspan="4" class="muted">لا حسابات</td></tr>';
+    .join('') || '<tr><td colspan="4" class="muted">' + esc(t('no_accounts')) + '</td></tr>';
 }
 function one(id){
   document.getElementById('target').value = 'id:'+id;
@@ -204,10 +355,10 @@ async function sendCommand(){
   try{
     await api('/api/admin/command', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({target, kind})});
-    note.textContent = 'أُرسل الأمر، بانتظار الأجهزة';
+    note.textContent = t('sent');
     setTimeout(()=>{note.textContent='';}, 4000);
     refresh();
-  }catch(e){ note.textContent = 'فشل: ' + e.message; }
+  }catch(e){ note.textContent = t('failed') + e.message; }
 }
 async function showResults(id){
   const box = document.getElementById('output');
@@ -215,7 +366,7 @@ async function showResults(id){
   box.style.display = 'block';
   box.textContent = data.results.length
     ? data.results.map(r => `# ${r.hostname} (rc=${r.rc})\n${r.output}`).join('\n\n')
-    : 'لم تصل نتائج بعد';
+    : t('no_results');
 }
 async function addContent(){
   const name = document.getElementById('content-name').value.trim();
@@ -235,6 +386,9 @@ async function addProvision(){
   document.getElementById('prov-user').value=''; document.getElementById('prov-name').value='';
   refresh();
 }
+I18N.ar.info_short = 'معلومات';
+I18N.en.info_short = 'Info';
+applyStatic();
 refresh();
 setInterval(refresh, 15000);
 </script>

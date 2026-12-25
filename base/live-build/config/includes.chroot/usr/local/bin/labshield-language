@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Pick the session language: English or Arabic.
+
+Shown once per boot, before the desktop starts, and again from the
+Applications menu when someone wants to change it. The choice is printed on
+stdout as "en" or "ar" and the exit status is 0. If the person closes the
+window or nothing can be shown, the exit status is 1 and the caller keeps the
+language it already had - a broken dialog must never leave the machine with no
+session at all.
+
+Both languages are always on screen, each written in its own script, so nobody
+has to read a language they do not know in order to leave it. The window takes
+a keyboard grab because it is the first window on the display and there is no
+window manager running yet: without the grab the keystrokes would go nowhere.
+
+    labshield-language --default ar     # ask, Arabic preselected
+    labshield-language --print-default  # what the machine will use (for tests)
+"""
+
+import os
+import sys
+
+DEFAULT_FILE = "/etc/labshield/language"
+STATE_FILE = "/run/labshield/language"
+
+TEXT = {
+    "en": {
+        "title": "Choose your language",
+        "sub": "You can change it later from the Applications menu.",
+        "hint": "Click a language, or press 1 or 2.",
+        "en": "English",
+        "ar": "العربية",
+        "en_sub": "English",
+        "ar_sub": "Arabic",
+    },
+    "ar": {
+        "title": "اختر لغة النظام",
+        "sub": "يمكنك تغييرها لاحقًا من قائمة التطبيقات.",
+        "hint": "اضغط على اللغة، أو اضغط 1 أو 2.",
+        "en": "English",
+        "ar": "العربية",
+        "en_sub": "الإنجليزية",
+        "ar_sub": "العربية",
+    },
+}
+
+
+def stored_language(fallback="ar"):
+    for path in (STATE_FILE, DEFAULT_FILE):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                value = handle.read().strip()
+        except OSError:
+            continue
+        if value in ("en", "ar"):
+            return value
+    return fallback
+
+
+def choose_with_gtk(default):
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+
+    text = TEXT[default]
+    chosen = {"value": None}
+
+    window = Gtk.Window(title=text["title"])
+    window.set_default_size(720, 420)
+    window.set_position(Gtk.WindowPosition.CENTER)
+    window.set_decorated(False)
+    window.set_resizable(False)
+    window.set_keep_above(True)
+    # Arabic is right-to-left; English is left-to-right. The window follows the
+    # language it is offering, so the screen already looks like what comes next.
+    window.set_default_direction(Gtk.TextDirection.RTL if default == "ar"
+                                 else Gtk.TextDirection.LTR)
+    window.connect("destroy", lambda *_: Gtk.main_quit())
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    box.set_border_width(36)
+    window.add(box)
+
+    title = Gtk.Label()
+    title.set_markup('<span size="26000" weight="bold">%s</span>' % text["title"])
+    box.pack_start(title, False, False, 0)
+
+    sub = Gtk.Label(label=text["sub"])
+    sub.set_line_wrap(True)
+    sub.get_style_context().add_class("dim-label")
+    box.pack_start(sub, False, False, 0)
+
+    buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24,
+                      homogeneous=True)
+    box.pack_start(buttons, True, True, 0)
+
+    def on_key(_widget, event):
+        name = Gdk.keyval_name(event.keyval) or ""
+        if name in ("1", "KP_1", "e", "E"):
+            chosen["value"] = "en"
+        elif name in ("2", "KP_2", "a", "A"):
+            chosen["value"] = "ar"
+        elif name in ("Return", "KP_Enter", "space"):
+            # Enter takes whichever button has the focus; the default language
+            # holds the focus until someone moves it.
+            if chosen["value"] is None:
+                chosen["value"] = default
+        elif name in ("Left", "Right", "Up", "Down", "Tab", "ISO_Left_Tab"):
+            return False
+        else:
+            return False
+        Gtk.main_quit()
+        return True
+
+    def make(code, label, sublabel):
+        button = Gtk.Button()
+        button.set_size_request(280, 150)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        inner.set_valign(Gtk.Align.CENTER)
+        big = Gtk.Label()
+        big.set_markup('<span size="22000" weight="bold">%s</span>' % label)
+        small = Gtk.Label()
+        small.set_markup('<span size="11000">%s</span>' % sublabel)
+        inner.pack_start(big, False, False, 0)
+        inner.pack_start(small, False, False, 0)
+        button.add(inner)
+
+        def activate(*_args):
+            chosen["value"] = code
+            Gtk.main_quit()
+
+        button.connect("clicked", activate)
+        button.connect("key-press-event", on_key)
+        buttons.pack_start(button, True, True, 0)
+        return button
+
+    english = make("en", text["en"], text["en_sub"])
+    arabic = make("ar", text["ar"], text["ar_sub"])
+
+    hint = Gtk.Label(label=text["hint"])
+    hint.get_style_context().add_class("dim-label")
+    box.pack_start(hint, False, False, 0)
+
+    window.connect("key-press-event", on_key)
+
+    (english if default == "en" else arabic).grab_focus()
+    window.show_all()
+
+    # No window manager yet: grab the keyboard so the keys land here.
+    display = Gdk.Display.get_default()
+    if display is not None:
+        seat = display.get_default_seat()
+        if seat is not None:
+            try:
+                seat.grab(window.get_window(), Gdk.SeatCapabilities.KEYBOARD, False,
+                          None, None, None, None)
+            except Exception:
+                pass
+
+    # A dialog nobody touches must not hold the machine hostage: after two
+    # minutes the default is taken and the desktop starts.
+    GLib.timeout_add_seconds(120, lambda: (chosen.update(value=default), Gtk.main_quit(), False)[2])
+
+    Gtk.main()
+    return chosen["value"]
+
+
+def choose_with_zenity(default):
+    import subprocess
+
+    text = TEXT[default]
+    try:
+        out = subprocess.run(
+            ["zenity", "--list", "--title=" + text["title"], "--text=" + text["sub"],
+             "--radiolist", "--column=", "--column=" + text["title"],
+             "TRUE", text[default], "FALSE", text["en" if default == "ar" else "ar"]],
+            capture_output=True, text=True, timeout=120).stdout.strip()
+    except Exception:
+        return None
+    if not out:
+        return None
+    return "ar" if out == text["ar"] else "en"
+
+
+def main(argv):
+    default = "ar"
+    for arg in argv:
+        if arg.startswith("--default="):
+            default = arg.split("=", 1)[1]
+        elif arg == "--default" and argv.index(arg) + 1 < len(argv):
+            default = argv[argv.index(arg) + 1]
+    default = stored_language(default)
+    if default not in ("en", "ar"):
+        default = "ar"
+
+    if "--print-default" in argv:
+        print(default)
+        return 0
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+
+    choice = None
+    try:
+        choice = choose_with_gtk(default)
+    except Exception as exc:  # no GTK, no display, a broken theme
+        print("labshield-language: GTK dialog unavailable (%s)" % exc, file=sys.stderr)
+    if choice is None:
+        try:
+            choice = choose_with_zenity(default)
+        except Exception as exc:
+            print("labshield-language: zenity unavailable (%s)" % exc, file=sys.stderr)
+    if choice not in ("en", "ar"):
+        return 1
+    print(choice)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

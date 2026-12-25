@@ -58,6 +58,26 @@ if [ "$EDITION" = "shield" ]; then
 	[ -n "$shield_notpassing" ] || shield_notpassing=none
 fi
 
+# --- language and desktop -------------------------------------------------
+# The point of the boot question is that a session really comes up in the
+# language that was picked, with the translations present behind it. So report
+# what is on the machine and what this session chose, not what was intended.
+lang_default=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
+lang_session=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
+[ -n "$lang_session" ] || lang_session="$lang_default"
+locale_ar=no; locale -a 2>/dev/null | grep -qi '^ar_EG' && locale_ar=yes
+locale_en=no; locale -a 2>/dev/null | grep -qi '^en_US' && locale_en=yes
+chooser=no; [ -x /usr/local/bin/labshield-language ] && chooser=yes
+session_entry=no; [ -f /usr/share/xsessions/labshield.desktop ] && session_entry=yes
+whisker=no; [ -f /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libwhiskermenu.so ] && whisker=yes
+panel_config=no; [ -s /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ] && panel_config=yes
+ar_translations=$(ls /usr/share/locale/ar/LC_MESSAGES/xfce4-panel.mo \
+	/usr/share/locale/ar/LC_MESSAGES/xfce4-session.mo \
+	/usr/share/locale/ar/LC_MESSAGES/thunar.mo \
+	/usr/share/locale/ar/LC_MESSAGES/libxfce4ui.mo 2>/dev/null | wc -l)
+desktop_version=$(dpkg-query -W -f='${Version}' xfce4-session 2>/dev/null | head -1)
+[ -n "$desktop_version" ] || desktop_version=unknown
+
 mem_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo)
 lang=$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | head -1 | tr -d '"')
 [ -n "$lang" ] || lang=$(locale 2>/dev/null | sed -n 's/^LANG=//p' | tr -d '"')
@@ -111,6 +131,10 @@ cat > "$OUT" <<JSON
  "shield_notpassing":"$(oneline "$shield_notpassing")","locale_file":"$(oneline "$locale_file")",
  "cmdline_locale":"$(oneline "$cmdline_locale")",
  "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)",
+ "language_default":"$(oneline "$lang_default")","language_session":"$(oneline "$lang_session")",
+ "locale_ar":"$locale_ar","locale_en":"$locale_en","chooser":"$chooser","session_entry":"$session_entry",
+ "whisker_menu":"$whisker","panel_config":"$panel_config","ar_translations":"$ar_translations",
+ "desktop_version":"$(oneline "$desktop_version")",
  "booted_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 JSON
 

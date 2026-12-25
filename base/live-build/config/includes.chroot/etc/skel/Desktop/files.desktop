@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[ar]=الملفات
+Comment=Browse the files on this machine
+Comment[ar]=تصفح ملفات هذا الجهاز
+Exec=thunar
+Icon=system-file-manager
+Terminal=false

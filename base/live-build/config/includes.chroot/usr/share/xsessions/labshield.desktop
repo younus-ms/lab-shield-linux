@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=Lab and Shield Desktop
+Name[ar]=سطح مكتب معمل ودرع
+Comment=XFCE, started in the language chosen at boot
+Comment[ar]=إكسفس، يبدأ باللغة المختارة عند الإقلاع
+Exec=/usr/local/bin/labshield-session
+TryExec=/usr/local/bin/labshield-session
+Icon=xfce4-logo
+Type=Application
+DesktopNames=XFCE

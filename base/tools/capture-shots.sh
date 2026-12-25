@@ -11,22 +11,31 @@
 # what the image really does. Frames are taken on a schedule so a boot that
 # never reaches the desktop is still diagnosable.
 #
-#   sudo base/tools/capture-shots.sh --iso dist/lab.iso --edition lab --out shots
+# The image asks which language to use before the desktop starts. --lang picks
+# one by answering that question the way a person would, so the same ISO can be
+# photographed in English and in Arabic:
+#
+#   sudo base/tools/capture-shots.sh --iso dist/lab.iso --edition lab \
+#        --out shots --lang en --tag en
+#
+# Without --lang the default language is accepted and the run continues as
+# before.
 
 set -u
 
 ISO=""
 EDITION=""
 OUT=""
-TIMEOUT=420
+TIMEOUT=360
 MEMORY=2048
 CPUS=2
 VGA="std"
 SAFE=0
 TAG=""
+LANG_PICK=""
 
 usage() {
-	echo "usage: $0 --iso FILE --edition lab|shield --out DIR [--timeout SEC] [--memory MB] [--vga std|virtio] [--safe] [--tag NAME]" >&2
+	echo "usage: $0 --iso FILE --edition lab|shield --out DIR [--timeout SEC] [--memory MB] [--vga std|virtio] [--safe] [--tag NAME] [--lang en|ar]" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -39,6 +48,7 @@ while [ $# -gt 0 ]; do
 		--vga) VGA="$2"; shift 2 ;;
 		--safe) SAFE=1; shift ;;
 		--tag) TAG="$2"; shift 2 ;;
+		--lang) LANG_PICK="$2"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "unknown option: $1" >&2; usage; exit 2 ;;
 	esac
@@ -48,18 +58,19 @@ done
 [ -f "$ISO" ] || { echo "no ISO at $ISO" >&2; exit 3; }
 [ -n "$EDITION" ] || { echo "--edition is required" >&2; exit 3; }
 [ -n "$OUT" ] || { echo "--out is required" >&2; exit 3; }
+case "$LANG_PICK" in ""|en|ar) ;; *) echo "--lang must be en or ar" >&2; exit 2 ;; esac
 command -v qemu-system-x86_64 >/dev/null 2>&1 || {
 	echo "qemu-system-x86_64 is not installed; apt-get install qemu-system-x86" >&2
 	exit 4
 }
 
 mkdir -p "$OUT" || exit 3
-LOG="$OUT/$EDITION-serial.log"
-MON="$OUT/$EDITION.mon"
+LOG="$OUT/$EDITION${TAG:+-$TAG}-serial.log"
+MON="$OUT/$EDITION${TAG:+-$TAG}.mon"
 : > "$LOG"
 
-# Talk to qemu's monitor: this is how the boot menu gets its Enter and how the
-# screen gets photographed.
+# Talk to qemu's monitor: this is how the boot menu gets its Enter, how the
+# language question is answered, and how the screen gets photographed.
 mon() {
 	python3 - "$MON" "$1" <<'PY' || true
 import socket, sys, time
@@ -126,57 +137,72 @@ send_text() {
 	done
 }
 
-# Show the edition marker on the guest's own screen, so a photograph of the
-# desktop can be told apart from the other edition's identical desktop.
-edition_proof() {
-	mon "sendkey ctrl-alt-t"
-	sleep 3
-	send_text "cat /etc/labshield/edition /etc/labshield/version"
-	mon "sendkey ret"
-	sleep 2
+# Click at a point in the 1280x800 frame. The guest mouse is relative, so the
+# pointer is pushed into the top-left corner first (a big negative move clamps
+# there) and then stepped onto the target.
+click_at() {
+	local x="$1" y="$2"
+	mon "mouse_move -3000 -3000"
+	sleep 1
+	mon "mouse_move $x $y"
+	sleep 1
+	mon "mouse_button 1"
+	sleep 1
+	mon "mouse_button 0"
+	sleep 1
 }
 
-# The «درع» panel asks for its admin password with HTTP basic auth, and that
-# password is generated at first boot and printed to the journal. Nothing is
-# stored anywhere to make this repeatable, deliberately: a known default
-# credential in a compliance product would be the first thing a reviewer flags.
-# So the password is read out of the guest's own journal and typed in.
+# Give the browser window the keyboard focus without touching the page: the
+# window title bar is at a fixed height whatever the page looks like.
+focus_window() {
+	click_at 640 48
+}
+
+# Answer the language question the way a person would: the dialog takes 1 for
+# English and 2 for Arabic, and also accepts a click on either button.
+choose_language() {
+	local code="$1" key
+	case "$code" in
+		en) key=1 ;;
+		ar) key=2 ;;
+		*) return 0 ;;
+	esac
+	echo "== answering the language question: $code (key $key)"
+	mon "sendkey $key"
+	sleep 3
+}
+
+# The panel password is generated at first boot and printed to the journal, and
+# nothing stores it: a known default credential in a compliance product would be
+# the first thing a reviewer flags. So it is read out of the guest's own console.
+panel_password() {
+	grep -oE 'generated admin password for [^:]+: [^ ]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $NF}'
+}
+
+ask_guest_to_print_password() {
+	mon "sendkey ctrl-alt-t"
+	sleep 3
+	send_text "sudo sh -c \"journalctl -b|grep -m1 'generated admin password'>/dev/ttyS0\""
+	mon "sendkey ret"
+	sleep 5
+}
+
+# «درع»: the panel carries its own login form, and the username field has the
+# caret already, so the password goes into the page once the window has focus.
 shield_login() {
 	local pass=""
-	pass=$(grep -oE 'generated admin password for [^:]+: [^ ]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $NF}')
+	pass=$(panel_password)
 	if [ -z "$pass" ]; then
 		echo "== password is not on the console; asking the guest to print it there"
-		mon "sendkey ctrl-alt-t"
-		sleep 3
-		send_text 'sudo sh -c "journalctl -u shield-admin|head -5>/dev/ttyS0"'
-		mon "sendkey ret"
-		sleep 5
-		pass=$(grep -oE 'generated admin password for [^:]+: [^ ]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $NF}')
+		ask_guest_to_print_password
+		pass=$(panel_password)
 	fi
 	if [ -z "$pass" ]; then
 		echo "== could not read the admin password; the panel will stay at its prompt"
 		return 1
 	fi
-	echo "== clicking into the panel's username field, then typing the password"
-	# The keystrokes alone never landed: the page shows its own login form with
-	# the caret already in the username field, but nothing arrives, so the
-	# browser window has no keyboard focus in the guest. A click gives it focus.
-	# The guest mouse is relative, so the pointer is pushed into the top-left
-	# corner first (a big negative move clamps there) and then stepped onto the
-	# field, which sits at a fixed place in the 1280x800 frame.
-	mon "mouse_move -3000 -3000"
-	sleep 1
-	mon "mouse_move 1030 271"
-	sleep 1
-	mon "mouse_button 1"
-	sleep 1
-	mon "mouse_button 0"
-	sleep 2
-	echo "== typing the generated admin password into the panel"
-	# The panel now carries its own login form instead of asking through the
-	# browser's credential dialog: the username field has autofocus, so the
-	# keystrokes land in the page. No window switch - alt-tab here used to move
-	# focus to the terminal and the password went nowhere.
+	echo "== signing in to the shield panel"
+	focus_window
 	send_text "admin"
 	sleep 1
 	mon "sendkey tab"
@@ -184,12 +210,39 @@ shield_login() {
 	send_text "$pass"
 	sleep 1
 	mon "sendkey ret"
-	sleep 10
+	sleep 8
+	return 0
+}
+
+# «معمل»: labhub asks through the browser's own credential dialog, which is a
+# separate window with the caret in the username field.
+lab_login() {
+	local pass=""
+	pass=$(panel_password)
+	if [ -z "$pass" ]; then
+		echo "== password is not on the console; asking the guest to print it there"
+		ask_guest_to_print_password
+		pass=$(panel_password)
+	fi
+	if [ -z "$pass" ]; then
+		echo "== could not read the labhub admin password; the panel stays at its prompt"
+		return 1
+	fi
+	echo "== signing in to the lab panel"
+	click_at 640 234
+	send_text "admin"
+	sleep 1
+	mon "sendkey tab"
+	sleep 1
+	send_text "$pass"
+	sleep 1
+	mon "sendkey ret"
+	sleep 8
 	return 0
 }
 
 rm -f "$MON"
-echo "== booting $(basename "$ISO") for $EDITION with ${MEMORY} MB RAM"
+echo "== booting $(basename "$ISO") for $EDITION with ${MEMORY} MB RAM (language: ${LANG_PICK:-default})"
 qemu-system-x86_64 \
 	-machine "pc,accel=kvm:tcg" \
 	-smp "$CPUS" -m "$MEMORY" \
@@ -198,7 +251,7 @@ qemu-system-x86_64 \
 	-serial "file:$LOG" \
 	-monitor "unix:$MON,server,nowait" \
 	-netdev user,id=net0 -device e1000,netdev=net0 \
-	-no-reboot >> "$OUT/$EDITION-qemu.log" 2>&1 &
+	-no-reboot >> "$OUT/$EDITION${TAG:+-$TAG}-qemu.log" 2>&1 &
 pid=$!
 
 waited=0
@@ -209,18 +262,28 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 	fi
 	case "$waited" in
 		6) mon "info status" ;;
-		12) [ "$SAFE" = "1" ] && mon "sendkey down" ;;
-		15|20|30|45|60) mon "sendkey ret" ;;
-		90|120|150|180|210|240|270|300|330|360|390) shot "t${waited}" ;;
-		250) [ "$EDITION" = "shield" ] && shield_login ;;
-		# Try again later: the first attempt lands while the browser may still be
-		# starting, and the panel asks for its password again on a refresh.
-		330) [ "$EDITION" = "shield" ] && shield_login ;;
-		# A frame that proves which edition is running: the same desktop comes
-		# from both ISOs, so the picture has to carry the marker itself. Only for
-		# the lab edition, because on shield the panel in the browser already
-		# says which edition it is and typing there would dismiss it.
-		310) [ "$EDITION" = "lab" ] && edition_proof ;;
+		# the live boot menu; all of these land long before X starts
+		12|15|18|22|26|30) mon "sendkey ret" ;;
+		45) shot "boot" ;;
+		# the language question is the first window of the session
+		60) shot "question" ;;
+		62)
+			if [ -n "$LANG_PICK" ]; then
+				choose_language "$LANG_PICK"
+			else
+				mon "sendkey ret"
+			fi
+			;;
+		68) shot "chosen" ;;
+		80|100|130|160|190|220|250|280) shot "t${waited}" ;;
+		# sign in to the panel so the frame shows the panel itself, in the
+		# language this session is running in, rather than a password prompt
+		115) [ "$EDITION" = "shield" ] && shield_login ;;
+		145) [ "$EDITION" = "lab" ] && lab_login ;;
+		205) [ "$EDITION" = "shield" ] && shield_login ;;
+		235) [ "$EDITION" = "lab" ] && lab_login ;;
+		290) shot "final" ;;
+		300) break ;;
 	esac
 	sleep 1
 	waited=$((waited + 1))
@@ -232,13 +295,12 @@ done
 kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true
 
-echo "== frames for $EDITION:"
-ls -l "$OUT/$EDITION${TAG:+-$TAG}"-t*.ppm 2>/dev/null || echo "   none"
+echo "== frames for $EDITION${TAG:+ $TAG}:"
+ls -l "$OUT/$EDITION${TAG:+-$TAG}"-*.ppm 2>/dev/null || echo "   none"
 
-# What the guest itself said about the graphical session. This is the evidence
-# that decides whether a black frame means "X never started" or "X is up and
-# nothing painted", and it is written out rather than guessed at.
-echo "== what the guest said about the display (${EDITION}${TAG:+ $TAG}):"
-grep -inE 'lightdm|xfce|Xorg|\(EE\)|\(WW\)|greeter|display-manager|drm|fb0|modeset' "$LOG" 2>/dev/null | tail -40 || echo "   nothing in the serial log mentions the display"
+# The session writes its own language to the console. That line, not the picture,
+# is what proves which language the desktop actually came up in.
+echo "== what the guest said about the language and the display (${EDITION}${TAG:+ $TAG}):"
+grep -inE 'LABSHIELD-SESSION|LABSHIELD-SELFTEST:' "$LOG" 2>/dev/null | tail -5 || echo "   no session line"
+grep -inE 'lightdm|xfce|Xorg|\(EE\)|\(WW\)|greeter|display-manager|drm|fb0|modeset' "$LOG" 2>/dev/null | tail -20 || echo "   nothing in the serial log mentions the display"
 exit 0
-
