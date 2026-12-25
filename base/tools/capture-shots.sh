@@ -18,7 +18,7 @@ set -u
 ISO=""
 EDITION=""
 OUT=""
-TIMEOUT=340
+TIMEOUT=420
 MEMORY=2048
 CPUS=2
 VGA="std"
@@ -126,6 +126,16 @@ send_text() {
 	done
 }
 
+# Show the edition marker on the guest's own screen, so a photograph of the
+# desktop can be told apart from the other edition's identical desktop.
+edition_proof() {
+	mon "sendkey ctrl-alt-t"
+	sleep 3
+	send_text "cat /etc/labshield/edition /etc/labshield/version"
+	mon "sendkey ret"
+	sleep 2
+}
+
 # The «درع» panel asks for its admin password with HTTP basic auth, and that
 # password is generated at first boot and printed to the journal. Nothing is
 # stored anywhere to make this repeatable, deliberately: a known default
@@ -181,8 +191,13 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 		6) mon "info status" ;;
 		12) [ "$SAFE" = "1" ] && mon "sendkey down" ;;
 		15|20|30|45|60) mon "sendkey ret" ;;
-		90|120|150|180|210|240|270|300|330) shot "t${waited}" ;;
+		90|120|150|180|210|240|270|300|330|360|390) shot "t${waited}" ;;
 		250) [ "$EDITION" = "shield" ] && shield_login ;;
+		# A frame that proves which edition is running: the same desktop comes
+		# from both ISOs, so the picture has to carry the marker itself. Only for
+		# the lab edition, because on shield the panel in the browser already
+		# says which edition it is and typing there would dismiss it.
+		310) [ "$EDITION" = "lab" ] && edition_proof ;;
 	esac
 	sleep 1
 	waited=$((waited + 1))
