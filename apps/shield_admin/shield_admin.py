@@ -173,9 +173,26 @@ class Handler(BaseHTTPRequestHandler):
             self.server.sessions[token] = time.time() + SESSION_SECONDS
             self._new_session = token
             return True
-        self._send(HTTPStatus.UNAUTHORIZED, {"error": "auth required"},
-                   extra={"WWW-Authenticate": 'Basic realm="shield"'})
+        # No WWW-Authenticate: that header makes the browser open its own
+        # credential dialog, which cannot be styled, cannot be labelled in
+        # Arabic, and pops up again on every refresh. The page carries a form.
+        self._send(HTTPStatus.UNAUTHORIZED, {"error": "auth required", "login": True})
         return False
+
+    def _login(self):
+        body = self._body()
+        user = str(body.get("user") or "")
+        password = str(body.get("password") or "")
+        stored = self.settings.get("admin_password")
+        if not (user == self.server.admin_user and stored and pbkdf2_check(password, stored)):
+            self.settings.audit("login_failed", {"user": user[:40]})
+            return self._send(HTTPStatus.FORBIDDEN, {"ok": False,
+                                                     "error": "اسم المستخدم أو كلمة السر غير صحيحة"})
+        token = secrets.token_urlsafe(24)
+        self.server.sessions[token] = time.time() + SESSION_SECONDS
+        self._new_session = token
+        self.settings.audit("login", {"user": user[:40]})
+        return self._send(HTTPStatus.OK, {"ok": True})
 
     # --- routes ---------------------------------------------------------
     def do_GET(self):
@@ -217,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/login":
+            return self._login()
         if not self._require():
             return
         body = self._body()
