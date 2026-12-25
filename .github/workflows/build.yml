@@ -295,7 +295,7 @@ jobs:
           echo "iso=$ISO"
           [ -n "$ISO" ] || { echo "no ISO to photograph"; exit 0; }
           mkdir -p shots
-          bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} --out shots --timeout 340 || true
+          bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} --out shots --timeout 420 || true
           python3 base/tools/frame-report.py shots || true
           echo "kept: $(ls shots/*.b64 2>/dev/null | wc -l)"
           {
