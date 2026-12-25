@@ -1,0 +1,162 @@
+[
+ {
+  "frame": "lab-sys-ar-prog-en-boot",
+  "width": 720,
+  "height": 400,
+  "mean_brightness": 5.7,
+  "dark_fraction": 0.969,
+  "distinct_values": 3,
+  "png_bytes": 2034,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-chosen",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.1,
+  "dark_fraction": 1.0,
+  "distinct_values": 2,
+  "png_bytes": 233,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-final",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 158.7,
+  "dark_fraction": 0.004,
+  "distinct_values": 64,
+  "png_bytes": 78067,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-question-program",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.0,
+  "dark_fraction": 1.0,
+  "distinct_values": 1,
+  "png_bytes": 1258,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-question-system",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.0,
+  "dark_fraction": 1.0,
+  "distinct_values": 1,
+  "png_bytes": 1278,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-t-desktop",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 26.6,
+  "dark_fraction": 0.819,
+  "distinct_values": 20,
+  "png_bytes": 58915,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-t-desktop2",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 247.4,
+  "dark_fraction": 0.0,
+  "distinct_values": 25,
+  "png_bytes": 33533,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-ar-prog-en-t-panel",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 158.7,
+  "dark_fraction": 0.004,
+  "distinct_values": 64,
+  "png_bytes": 78067,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-boot",
+  "width": 720,
+  "height": 400,
+  "mean_brightness": 5.7,
+  "dark_fraction": 0.969,
+  "distinct_values": 3,
+  "png_bytes": 2034,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-chosen",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.1,
+  "dark_fraction": 1.0,
+  "distinct_values": 2,
+  "png_bytes": 233,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-final",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 158.9,
+  "dark_fraction": 0.007,
+  "distinct_values": 58,
+  "png_bytes": 69990,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-question-program",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.0,
+  "dark_fraction": 1.0,
+  "distinct_values": 1,
+  "png_bytes": 1250,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-question-system",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 0.0,
+  "dark_fraction": 1.0,
+  "distinct_values": 1,
+  "png_bytes": 1270,
+  "kept": false
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-t-desktop",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 26.6,
+  "dark_fraction": 0.819,
+  "distinct_values": 20,
+  "png_bytes": 57510,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-t-desktop2",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 247.5,
+  "dark_fraction": 0.0,
+  "distinct_values": 24,
+  "png_bytes": 34137,
+  "kept": true
+ },
+ {
+  "frame": "lab-sys-en-prog-ar-t-panel",
+  "width": 1280,
+  "height": 800,
+  "mean_brightness": 158.9,
+  "dark_fraction": 0.007,
+  "distinct_values": 58,
+  "png_bytes": 69855,
+  "kept": true
+ }
+]
