@@ -33,6 +33,8 @@ VGA="std"
 SAFE=0
 TAG=""
 LANG_PICK=""
+SYS_PICK=""
+PROG_PICK=""
 
 usage() {
 	echo "usage: $0 --iso FILE --edition lab|shield --out DIR [--timeout SEC] [--memory MB] [--vga std|virtio] [--safe] [--tag NAME] [--lang en|ar]" >&2
@@ -49,6 +51,8 @@ while [ $# -gt 0 ]; do
 		--safe) SAFE=1; shift ;;
 		--tag) TAG="$2"; shift 2 ;;
 		--lang) LANG_PICK="$2"; shift 2 ;;
+		--system-lang) SYS_PICK="$2"; shift 2 ;;
+		--program-lang) PROG_PICK="$2"; shift 2 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "unknown option: $1" >&2; usage; exit 2 ;;
 	esac
@@ -59,6 +63,11 @@ done
 [ -n "$EDITION" ] || { echo "--edition is required" >&2; exit 3; }
 [ -n "$OUT" ] || { echo "--out is required" >&2; exit 3; }
 case "$LANG_PICK" in ""|en|ar) ;; *) echo "--lang must be en or ar" >&2; exit 2 ;; esac
+case "$SYS_PICK" in ""|en|ar) ;; *) echo "--system-lang must be en or ar" >&2; exit 2 ;; esac
+case "$PROG_PICK" in ""|en|ar) ;; *) echo "--program-lang must be en or ar" >&2; exit 2 ;; esac
+# --lang sets both, for the plain "everything in one language" run
+[ -n "$LANG_PICK" ] && [ -z "$SYS_PICK" ] && SYS_PICK="$LANG_PICK"
+[ -n "$LANG_PICK" ] && [ -z "$PROG_PICK" ] && PROG_PICK="$LANG_PICK"
 command -v qemu-system-x86_64 >/dev/null 2>&1 || {
 	echo "qemu-system-x86_64 is not installed; apt-get install qemu-system-x86" >&2
 	exit 4
@@ -278,20 +287,27 @@ else
 fi
 shot "boot"
 
-echo "== waiting for the language question"
-if wait_for 'LABSHIELD-LANGUAGE-ASK' 240; then
+echo "== waiting for the system language question"
+if wait_for 'LABSHIELD-LANGUAGE-ASK system' 240; then
+	sleep 3
+	shot "question-system"
+	choose_language "${SYS_PICK:-ar}"
+	sleep 3
+else
+	echo "== the system language question never appeared"
+	shot "no-question-system"
+fi
+
+echo "== waiting for the program language question"
+if wait_for 'LABSHIELD-LANGUAGE-ASK program' 120; then
+	sleep 3
+	shot "question-program"
+	choose_language "${PROG_PICK:-ar}"
 	sleep 4
-	shot "question"
-	if [ -n "$LANG_PICK" ]; then
-		choose_language "$LANG_PICK"
-	else
-		mon "sendkey ret"
-	fi
-	sleep 6
 	shot "chosen"
 else
-	echo "== the language question never appeared; frames will show what did"
-	shot "no-question"
+	echo "== the program language question never appeared"
+	shot "no-question-program"
 fi
 
 echo "== waiting for the session to start"

@@ -64,6 +64,9 @@ fi
 # what is on the machine and what this session chose, not what was intended.
 lang_default=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
 lang_session=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
+prog_default=$(cat /etc/labshield/program-language 2>/dev/null | tr -d '[:space:]')
+prog_session=$(cat /run/labshield/program-language 2>/dev/null | tr -d '[:space:]')
+[ -n "$prog_session" ] || prog_session="$prog_default"
 [ -n "$lang_session" ] || lang_session="$lang_default"
 locale_ar=no; locale -a 2>/dev/null | grep -qi '^ar_EG' && locale_ar=yes
 locale_en=no; locale -a 2>/dev/null | grep -qi '^en_US' && locale_en=yes
@@ -134,6 +137,7 @@ cat > "$OUT" <<JSON
  "cmdline_locale":"$(oneline "$cmdline_locale")",
  "init":"$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')","labhub_unit":"$(systemctl is-active labhub-server.service 2>/dev/null | head -1)",
  "language_default":"$(oneline "$lang_default")","language_session":"$(oneline "$lang_session")",
+ "program_language_default":"$(oneline "$prog_default")","program_language_session":"$(oneline "$prog_session")",
  "locale_ar":"$locale_ar","locale_en":"$locale_en","chooser":"$chooser","session_entry":"$session_entry",
  "whisker_menu":"$whisker","panel_config":"$panel_config","ar_translations":"$ar_translations",
  "desktop_version":"$(oneline "$desktop_version")",

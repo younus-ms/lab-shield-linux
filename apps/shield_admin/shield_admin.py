@@ -58,17 +58,17 @@ def pbkdf2_check(password, stored):
 
 
 def session_language():
-    """Which language the session came up in: English or Arabic.
+    """The language of the programs on this machine: English or Arabic.
 
-    Written by /usr/local/bin/labshield-session when the person picks a
-    language at boot. /run is this boot's answer; /etc is the one that was
-    written down, which is what an installed machine keeps.
+    Written at boot by /usr/local/bin/labshield-language-console and kept
+    separately from the system language, so an English desktop can carry Arabic
+    panels. When nothing is set, or the value is not one this page speaks, the
+    page comes up in English rather than in a mixture.
     """
-    # A test or a screenshot run can state the language it wants to see.
     override = os.environ.get("LABSHIELD_LANG")
     if override in ("en", "ar"):
         return override
-    for path in ("/run/labshield/language", "/etc/labshield/language"):
+    for path in ("/run/labshield/program-language", "/etc/labshield/program-language"):
         try:
             with open(path, encoding="utf-8") as handle:
                 value = handle.read().strip()
@@ -76,7 +76,7 @@ def session_language():
             continue
         if value in ("en", "ar"):
             return value
-    return "ar"
+    return "en"
 
 
 class Settings:

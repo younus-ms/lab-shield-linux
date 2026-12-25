@@ -26,6 +26,8 @@ STATE_FILE = "/run/labshield/language"
 TEXT = {
     "en": {
         "title": "Choose your language",
+        "title_system": "System language",
+        "title_program": "Program language",
         "sub": "You can change it later from the Applications menu.",
         "hint": "Click a language, or press 1 or 2.",
         "en": "English",
@@ -33,6 +35,8 @@ TEXT = {
     },
     "ar": {
         "title": "اختر لغة النظام",
+        "title_system": "لغة النظام",
+        "title_program": "لغة البرامج",
         "sub": "يمكنك تغييرها لاحقًا من قائمة التطبيقات.",
         "hint": "اضغط على اللغة، أو اضغط 1 أو 2.",
         "en": "English",
@@ -53,7 +57,7 @@ def stored_language(fallback="ar"):
     return fallback
 
 
-def choose_with_gtk(default):
+def choose_with_gtk(default, argv=()):
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -63,7 +67,12 @@ def choose_with_gtk(default):
     text = TEXT[default]
     chosen = {"value": None}
 
-    window = Gtk.Window(title=text["title"])
+    what = "system"
+    for index, arg in enumerate(argv):
+        if arg == "--what" and index + 1 < len(argv):
+            what = argv[index + 1]
+    heading = text.get("title_" + what, text["title"])
+    window = Gtk.Window(title=heading)
     window.set_default_size(720, 420)
     window.set_position(Gtk.WindowPosition.CENTER)
     window.set_decorated(False)
@@ -80,7 +89,7 @@ def choose_with_gtk(default):
     window.add(box)
 
     title = Gtk.Label()
-    title.set_markup('<span size="26000" weight="bold">%s</span>' % text["title"])
+    title.set_markup('<span size="26000" weight="bold">%s</span>' % heading)
     box.pack_start(title, False, False, 0)
 
     sub = Gtk.Label(label=text["sub"])
@@ -197,7 +206,7 @@ def main(argv):
 
     choice = None
     try:
-        choice = choose_with_gtk(default)
+        choice = choose_with_gtk(default, argv)
     except Exception as exc:  # no GTK, no display, a broken theme
         print("labshield-language: GTK dialog unavailable (%s)" % exc, file=sys.stderr)
     if choice is None:

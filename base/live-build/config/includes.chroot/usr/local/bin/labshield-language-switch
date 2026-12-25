@@ -1,39 +1,52 @@
 #!/bin/sh
-# Change the session language now, without rebuilding anything.
+# Change the two languages, now, without rebuilding anything.
 #
-# Started from the Applications menu. It asks the same question the boot asked
-# (the GTK version, because here there is a desktop to draw it on), writes the
-# answer where the next session will read it, and restarts the session so every
-# window - panel, menus, dialogs, file manager, the edition's panel page - comes
+# Started from the Applications menu. It asks the same two questions the boot
+# asks - the system interface and the programs this machine serves - writes each
+# answer where its reader looks, and restarts the session so every window comes
 # back in the new language.
 set -u
 
 USER_FILE="${HOME:-/home/lab}/.config/labshield/language"
-CUR=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
-case "$CUR" in en|ar) ;; *) CUR=$(cat "$USER_FILE" 2>/dev/null | tr -d '[:space:]') ;; esac
-case "$CUR" in en|ar) ;; *) CUR=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]') ;; esac
-case "$CUR" in en|ar) ;; *) CUR=ar ;; esac
+PROG_USER_FILE="${HOME:-/home/lab}/.config/labshield/program-language"
 
-NEW=$(/usr/local/bin/labshield-language --default "$CUR")
-case "$NEW" in en|ar) ;; *) exit 0 ;; esac
-[ "$NEW" = "$CUR" ] && exit 0
+read_value() {  # $1 = file, $2 = default
+	value=$(cat "$1" 2>/dev/null | tr -d '[:space:]')
+	case "$value" in en|ar) echo "$value" ;; *) echo "$2" ;; esac
+}
 
-case "$NEW" in
-	en) LANG_VALUE=en_US.UTF-8; LANGUAGE_VALUE="en_US:en"; MSG="The session will restart in English." ;;
-	*)  LANG_VALUE=ar_EG.UTF-8; LANGUAGE_VALUE="ar_EG:ar:en"; MSG="ستُعاد الجلسة بالعربية." ;;
+SYS=$(read_value /run/labshield/language "$(read_value /etc/labshield/language ar)")
+PROG=$(read_value /run/labshield/program-language "$(read_value /etc/labshield/program-language ar)")
+
+NEW_SYS=$(/usr/local/bin/labshield-language --default "$SYS" --what system)
+case "$NEW_SYS" in en|ar) ;; *) NEW_SYS="$SYS" ;; esac
+NEW_PROG=$(/usr/local/bin/labshield-language --default "$PROG" --what program)
+case "$NEW_PROG" in en|ar) ;; *) NEW_PROG="$PROG" ;; esac
+
+if [ "$NEW_SYS" = "$SYS" ] && [ "$NEW_PROG" = "$PROG" ]; then
+	exit 0
+fi
+
+case "$NEW_SYS" in
+	en) LANG_VALUE=en_US.UTF-8; LANGUAGE_VALUE="en_US:en" ;;
+	*)  LANG_VALUE=ar_EG.UTF-8; LANGUAGE_VALUE="ar_EG:ar:en" ;;
 esac
 
-mkdir -p /run/labshield 2>/dev/null || true
-echo "$NEW" > /run/labshield/language 2>/dev/null || true
+mkdir -p /run/labshield "$(dirname "$USER_FILE")" 2>/dev/null || true
+echo "$NEW_SYS" > /run/labshield/language 2>/dev/null || true
+echo "$NEW_PROG" > /run/labshield/program-language 2>/dev/null || true
 : > /run/labshield/chosen 2>/dev/null || true
-mkdir -p "$(dirname "$USER_FILE")" 2>/dev/null || true
-echo "$NEW" > "$USER_FILE" 2>/dev/null || true
-# /etc/default/locale is what PAM reads when the next session logs in.
-sudo -n sh -c "printf 'LANG=%s\nLANGUAGE=%s\n' '$LANG_VALUE' '$LANGUAGE_VALUE' > /etc/default/locale; printf '%s\n' '$NEW' > /etc/labshield/language" 2>/dev/null || true
+echo "$NEW_SYS" > "$USER_FILE" 2>/dev/null || true
+echo "$NEW_PROG" > "$PROG_USER_FILE" 2>/dev/null || true
+sudo -n sh -c "printf 'LANG=%s\nLANGUAGE=%s\n' '$LANG_VALUE' '$LANGUAGE_VALUE' > /etc/default/locale; printf '%s\n' '$NEW_SYS' > /etc/labshield/language; printf '%s\n' '$NEW_PROG' > /etc/labshield/program-language" 2>/dev/null || true
 
 if command -v zenity >/dev/null 2>&1; then
-	zenity --info --no-wrap --title="Language / اللغة" --text="$MSG" --timeout=8 2>/dev/null || true
+	zenity --info --no-wrap --title="Language / اللغة" --timeout=8 \
+		--text="System: $NEW_SYS   Programs: $NEW_PROG
+النظام: $NEW_SYS   البرامج: $NEW_PROG
+The session will restart. / ستُعاد الجلسة." 2>/dev/null || true
 fi
+
 if command -v xfce4-session-logout >/dev/null 2>&1; then
 	xfce4-session-logout --logout --fast
 else

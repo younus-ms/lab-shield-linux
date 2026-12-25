@@ -60,46 +60,48 @@ editions/shield/live-build/ طبقة «درع»
 | `0900-cleanup` | بناء | تنظيف السجلات والكاش، كتابة بصمة النسخة |
 | `0100-labshield-selftest` | إقلاع الجلسة الحية | يقيس الذاكرة، اللغة، الخط، المثبّت، خدمة المعمل، المرآة، تشفير LUKS، ويكتب سطراً واحداً للمنفذ التسلسلي |
 
-## اللغة وسطح المكتب
+## اللغتان: النظام والبرامج
 
-السؤال عن اللغة يأتي قبل مدير العرض، لا بعده. وحدة `labshield-language.service`
-تعمل قبل `lightdm` على الطرفية الأولى، ترسم شاشة فيها:
+لغتان مستقلتان، لا لغة واحدة:
 
-```
-1)  English
-2)  العربية
-```
+| الإعداد | ما يحكمه | أين يُحفظ | من يقرأه |
+| --- | --- | --- | --- |
+| لغة النظام | سطح المكتب، اللوحة، القوائم، الحوارات، مدير الملفات | `/etc/default/locale` و`/etc/labshield/language` | PAM، فيرثه كل برنامج في الجلسة |
+| لغة البرامج | لوحتا `labhub` و`shield-admin`، وواجهة المتصفح الذي تفتحه الجلسة | `/etc/labshield/program-language` | خادم اللوحة عند تقديم الصفحة، وسياسة المتصفح `intl.locale.requested` |
 
-وتقرأ مفتاحاً واحداً بمهلة 25 ثانية، ثم تكتب `LANG` و`LANGUAGE` في
-`/etc/default/locale` والجواب في `/etc/labshield/language`. بعدها يقلع
-lightdm كما كان ويكتب الدخول التلقائي للمستخدم `lab` في جلسة إكسفس القياسية،
-فيرث كل برنامج في الجلسة اللغة عبر PAM: اللوحة، القوائم، الحوارات، مدير
-الملفات، المتصفح، وصفحة اللوحة الخاصة بالنسخة.
+فمثلاً سطح مكتب إنجليزي مع لوحات عربية هو تركيبة مقصودة وممكنة: الجلسة كلها
+`en_US`، والصفحة تُقدَّم بالعربية، والمتصفح بواجهة عربية. ولا يكتب أحدهما فوق
+الآخر: لكل إعداد ملفه.
 
-لماذا على الطرفية وليس في نافذة؟ لأن أول محاولة استعملت جلسة مخصّصة في
-`/usr/share/xsessions` تفتح نافذة GTK قبل الجلسة. في الإقلاع الحقيقي شغّل
-lightdm جلسته الترحيبية بدل الجلسة المخصّصة، فبقيت النافذة خلف شاشة الدخول
-ولم يرها أحد. السؤال قبل مدير العرض لا يعتمد على تعاون أحد.
+السؤالان يُطرحان على الطرفية الأولى قبل `lightdm`، واحداً بعد الآخر، كل واحد
+بمهلة 25 ثانية وافتراضه المحفوظ. وحدة `labshield-language.service` تشغّلها
+قبل مدير العرض، فالسؤال لا يعتمد على تعاون lightdm (وهو ما جرّبناه وفشل: جلسة
+مخصّصة في `/usr/share/xsessions` قابلها lightdm بشاشته الترحيبية، فبقيت النافذة
+خلفها).
 
-تغيير اللغة لاحقاً من قائمة التطبيقات ← «اللغة» يستعمل نافذة GTK (هنا توجد
-جلسة كاملة)، يكتب نفس الملفين، ويعيد تشغيل الجلسة. لا إعادة بناء.
+تغيير أي من اللغتين لاحقاً من قائمة التطبيقات ← «اللغة» يطرح السؤالين مرة أخرى
+بنافذة GTK، يكتب الملفين، ويعيد تشغيل الجلسة. لا إعادة بناء.
+
+حين لا توجد ترجمة لغة ما لبرنامج، يعود البرنامج إلى الإنجليزية بدل أن يخلط
+لغتين: `session_language()` في الخادمين تُرجع `en` لأي قيمة غير معروفة.
 
 سطح المكتب نفسه إكسفس كما هو، مع تخطيط لوحة واحد يولّده الخطاف `0700`: قائمة
 تطبيقات قابلة للبحث (whisker)، مشغّلات سريعة، قائمة نوافذ، منطقة إشعارات،
-ساعة، وأزرار النافذة على اليمين، بسمة وأيقونات Adwaita. العربية تُقلب اللوحة
-تلقائياً إلى RTL، فلا يوجد تخطيط ثانٍ يُصان.
+ساعة، وأزرار النافذة على اليمين، بسمة وأيقونات Adwaita.
 
-صفحتا اللوحتين (`labhub` و`shield-admin`) تحملان كل نصّهما بالعربية
-والإنجليزية، ومنه ما وجده الفحص نفسه (`detail_ar` في `checks.py`). الخادم
-يحقن لغة الجلسة في الصفحة (`__LABSHIELD_LANG__`)، وللمستخدم مفتاح لغة في رأس
-الصفحة. `tests/test_language.py` يفشل إذا بقي نص بلا ترجمة.
+صفحتا اللوحتين تحملان كل نصّهما بالعربية والإنجليزية، ومنه ما وجده الفحص نفسه
+(`detail_ar` في `checks.py`)، وتُقلب الصفحة إلى RTL كاملة — تخطيطاً ونصاً —
+عندما تكون لغة البرامج عربية. `tests/test_language.py` يفشل إذا بقي نص بلا
+ترجمة.
 
-The language question runs before the display manager, not inside it: a oneshot
-unit draws English/Arabic on tty1, reads one key, and writes the locale into
-/etc/default/locale. lightdm then autologs the live user into the stock XFCE
-session and PAM hands the language to everything in it. A custom xsessions entry
-was tried first and lightdm answered it with its greeter, so the question was
-invisible; asking before lightdm depends on nobody's cooperation.
+Two independent settings: the system language (desktop, panel, menus, dialogs,
+file manager) goes to /etc/default/locale and reaches the session through PAM;
+the program language (the edition's panels and the browser the session opens)
+goes to /etc/labshield/program-language and is read by the panel server when it
+serves the page. An English desktop with Arabic panels is a supported
+combination. Both are asked on the console before lightdm, and both can be
+changed later from the Applications menu. A program with no translation for the
+chosen language falls back to English rather than mixing two.
 
 ## ما يفعله التطبيق وماذا لا يفعل
 

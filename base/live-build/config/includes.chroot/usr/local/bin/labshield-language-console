@@ -1,16 +1,22 @@
 #!/bin/bash
-# Ask which language to use, on the console, before the desktop starts.
+# Ask two questions on the console before the desktop starts.
+#
+#   1. the language of the system interface - desktop, panel, menus, dialogs,
+#      the file manager;
+#   2. the language of the programs this machine serves - the edition's own
+#      panel page and the applications the session launches.
+#
+# They are independent on purpose: an English desktop with Arabic panels is a
+# normal thing to want in an Egyptian lab. Each answer is written where the
+# thing that uses it reads it, and neither overwrites the other:
+#
+#   system  -> /etc/default/locale (PAM hands it to every program in the session)
+#   programs -> /etc/labshield/program-language (read by labhub and shield-admin,
+#               and written into the browser's own language preference)
 #
 # This runs from systemd before lightdm, so it needs no X, no window manager and
-# no display manager cooperation: it draws on tty1, reads one key, writes the
-# answer into /etc/default/locale and /etc/labshield/language, and lets the boot
-# continue. lightdm then logs the live user in and every program in the session
-# inherits the language through PAM, exactly as it would on an installed system.
-#
-#   labshield-language-console [--timeout SECONDS]
-#
-# With no answer within the timeout the machine keeps the language it already
-# had: a question nobody answers must never hold a class up.
+# no display manager cooperation. With no answer within the timeout the machine
+# keeps the language it already had.
 set -u
 
 TIMEOUT=25
@@ -23,59 +29,88 @@ done
 
 STATE=/run/labshield
 mkdir -p "$STATE" 2>/dev/null || true
+exec 3>/dev/ttyS0 2>/dev/null || true
 
-default_lang() {
-	value=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
-	case "$value" in
-		en|ar) echo "$value" ;;
-		*) echo ar ;;
+current() {  # $1 = system|program
+	if [ "$1" = "system" ]; then
+		value=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
+	else
+		value=$(cat /etc/labshield/program-language 2>/dev/null | tr -d '[:space:]')
+	fi
+	case "$value" in en|ar) echo "$value" ;; *) echo ar ;; esac
+}
+
+ask() {  # $1 = system|program, $2 = default, $3 = English heading, $4 = Arabic heading
+	local what="$1" def="$2" head_en="$3" head_ar="$4" answer=""
+	printf 'LABSHIELD-LANGUAGE-ASK %s default=%s\n' "$what" "$def" >&3 2>/dev/null || true
+	{
+		printf '\033[2J\033[H'
+		printf '\n\n'
+		printf '        Lab and Shield Linux\n'
+		printf '        =====================\n\n'
+		printf '        %s\n' "$head_en"
+		printf '        %s\n\n' "$head_ar"
+		printf '          1)  English\n\n'
+		printf '          2)  العربية\n\n'
+		printf '        Press 1 or 2.  اضغط 1 أو 2.\n'
+		printf '        (%s seconds, then %s)\n\n' "$TIMEOUT" "$def"
+		printf '        > '
+	} > /dev/tty1 2>/dev/null || true
+	IFS= read -r -s -n 1 -t "$TIMEOUT" answer < /dev/tty1 2>/dev/null || true
+	case "$answer" in
+		1|e|E) echo en ;;
+		2|a|A) echo ar ;;
+		*) echo "$def" ;;
 	esac
 }
-DEF=$(default_lang)
 
-# Everything the person sees goes to tty1; the machine-readable answer and the
-# markers go to the serial console so a build runner can read them.
-exec 3>/dev/ttyS0 2>/dev/null || true
-printf 'LABSHIELD-LANGUAGE-ASK default=%s\n' "$DEF" >&3 2>/dev/null || true
+write_browser_policy() {  # $1 = program language
+	local plang="$1" url
+	if [ -f /usr/lib/shield/shield_admin.py ]; then
+		url="http://127.0.0.1:8100/"
+	else
+		url="http://127.0.0.1:8099/"
+	fi
+	python3 - "$url" "$plang" <<'PY' 2>/dev/null || true
+import json, sys
+url, lang = sys.argv[1], sys.argv[2]
+policy = {"policies": {
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "DontCheckDefaultBrowser": True,
+    "DisplayBookmarksToolbar": False,
+    "NoDefaultBookmarks": True,
+    "Homepage": {"URL": url, "StartPage": "homepage"},
+    "Preferences": {
+        "datareporting.policy.dataSubmissionPolicyBypassNotification": {"Value": True, "Status": "default"},
+        "browser.aboutwelcome.enabled": {"Value": False, "Status": "default"},
+        "intl.locale.requested": {"Value": lang, "Status": "default"},
+    },
+}}
+with open("/etc/firefox-esr/policies.json", "w", encoding="utf-8") as handle:
+    json.dump(policy, handle, indent=2)
+PY
+}
 
-{
-	printf '\033[2J\033[H'
-	printf '\n\n'
-	printf '        Lab and Shield Linux\n'
-	printf '        =====================\n\n'
-	printf '        Choose your language - اختر لغة النظام\n\n'
-	printf '          1)  English\n\n'
-	printf '          2)  العربية\n\n'
-	printf '        Press 1 or 2.  اضغط 1 أو 2.\n'
-	printf '        (%s seconds, then %s)\n\n' "$TIMEOUT" "$DEF"
-	printf '        > '
-} > /dev/tty1 2>/dev/null || true
+SYS_DEF=$(current system)
+PROG_DEF=$(current program)
 
-answer=""
-IFS= read -r -s -n 1 -t "$TIMEOUT" answer < /dev/tty1 2>/dev/null || true
+SYS=$(ask system "$SYS_DEF" "System language - desktop, menus, dialogs" "لغة النظام - سطح المكتب والقوائم")
+PROG=$(ask program "$PROG_DEF" "Program language - this machine's panels" "لغة البرامج - لوحات هذا الجهاز")
 
-case "$answer" in
-	1|e|E) CODE=en ;;
-	2|a|A) CODE=ar ;;
-	*) CODE="$DEF" ;;
-esac
-
-printf '\n        -> %s\n' "$CODE" > /dev/tty1 2>/dev/null || true
-
-case "$CODE" in
+case "$SYS" in
 	en) LANG_VALUE=en_US.UTF-8; LANGUAGE_VALUE="en_US:en" ;;
 	*)  LANG_VALUE=ar_EG.UTF-8; LANGUAGE_VALUE="ar_EG:ar:en" ;;
 esac
 
 printf 'LANG=%s\nLANGUAGE=%s\n' "$LANG_VALUE" "$LANGUAGE_VALUE" > /etc/default/locale 2>/dev/null || true
-printf '%s\n' "$CODE" > /etc/labshield/language 2>/dev/null || true
-printf '%s\n' "$CODE" > "$STATE/language" 2>/dev/null || true
+printf '%s\n' "$SYS" > /etc/labshield/language 2>/dev/null || true
+printf '%s\n' "$PROG" > /etc/labshield/program-language 2>/dev/null || true
+printf '%s\n' "$SYS" > "$STATE/language" 2>/dev/null || true
+printf '%s\n' "$PROG" > "$STATE/program-language" 2>/dev/null || true
 : > "$STATE/chosen" 2>/dev/null || true
-if [ -n "${HOME:-}" ]; then
-	mkdir -p "$HOME/.config/labshield" 2>/dev/null || true
-	printf '%s\n' "$CODE" > "$HOME/.config/labshield/language" 2>/dev/null || true
-fi
+write_browser_policy "$PROG"
 
-printf 'LABSHIELD-LANGUAGE: %s lang=%s\n' "$CODE" "$LANG_VALUE" >&3 2>/dev/null || true
+printf 'LABSHIELD-LANGUAGE: system=%s program=%s lang=%s\n' "$SYS" "$PROG" "$LANG_VALUE" >&3 2>/dev/null || true
 sleep 2
 exit 0

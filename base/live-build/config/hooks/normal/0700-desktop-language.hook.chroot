@@ -14,7 +14,10 @@ mkdir -p /etc/labshield
 if [ ! -s /etc/labshield/language ]; then
 	printf 'ar\n' > /etc/labshield/language
 fi
-echo "ok: default language is $(cat /etc/labshield/language)"
+if [ ! -s /etc/labshield/program-language ]; then
+	cp /etc/labshield/language /etc/labshield/program-language
+fi
+echo "ok: system language $(cat /etc/labshield/language), program language $(cat /etc/labshield/program-language)"
 
 echo "== the chooser, the session wrapper and the language menu entry"
 for f in /usr/local/bin/labshield-language /usr/local/bin/labshield-language-console \
@@ -228,6 +231,7 @@ fi
 
 cat > /etc/labshield/language-support <<EOF2
 default=$(cat /etc/labshield/language)
+program_default=$(cat /etc/labshield/program-language)
 languages=en,ar
 session=labshield
 chooser=/usr/local/bin/labshield-language

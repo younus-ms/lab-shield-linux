@@ -145,6 +145,24 @@ class TheLanguageQuestionIsWired(unittest.TestCase):
         self.assertIn("ar_EG.UTF-8", script)
         self.assertIn("en_US.UTF-8", script)
         self.assertIn("/etc/default/locale", script)
+
+    def test_the_two_questions_are_stored_separately(self):
+        with open(CONSOLE, encoding="utf-8") as handle:
+            script = handle.read()
+        # the system answer goes to /etc/default/locale, the program answer to
+        # its own file; neither writes the other
+        self.assertIn("/etc/labshield/program-language", script)
+        self.assertIn("ask system", script)
+        self.assertIn("ask program", script)
+        self.assertIn("intl.locale.requested", script)
+
+    def test_the_panels_read_the_program_language_and_fall_back_to_english(self):
+        for app in ("labhub/labhub_server.py", "shield_admin/shield_admin.py"):
+            path = os.path.join(ROOT, "apps", app)
+            with open(path, encoding="utf-8") as handle:
+                source = handle.read()
+            self.assertIn("program-language", source)
+            self.assertIn('return "en"', source)
         with open(os.path.join(INCLUDES, "etc", "locale.gen"), encoding="utf-8") as handle:
             locales = handle.read()
         self.assertIn("ar_EG.UTF-8 UTF-8", locales)
