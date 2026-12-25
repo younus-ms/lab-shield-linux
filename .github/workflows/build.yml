@@ -342,6 +342,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: attach the ISO to a release
+        # The ISO has to survive somewhere the account can reach it: artifact
+        # storage is capped at 500 MB on the free plan, while a release asset is
+        # not charged against that allowance and can be downloaded by whoever
+        # can read this private repository. The tag is stable per edition, so a
+        # rebuild replaces the asset instead of piling up releases.
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          iso=$(ls dist/lab-shield-${{ matrix.edition }}-*-amd64.iso 2>/dev/null | head -1)
+          if [ -z "$iso" ]; then echo "no ISO built; nothing to attach"; exit 0; fi
+          tag="iso-${{ matrix.edition }}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "lab-shield ${{ matrix.edition }} live image" \
+              --notes "Live image of the ${{ matrix.edition }} edition. Built by run $GITHUB_RUN_ID from commit $GITHUB_SHA."
+          fi
+          gh release upload "$tag" "$iso" --clobber
+          if [ -f "$iso.sha256" ]; then gh release upload "$tag" "$iso.sha256" --clobber; fi
+          {
+            echo "### release asset (${{ matrix.edition }})"
+            echo ""
+            gh release view "$tag" --json assets --jq '.assets[] | "- `\(.name)` \(.size) bytes"'
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$tag" --json assets --jq '.assets[] | [.name, .size] | @tsv'
+
       - name: job summary
         if: always()
         run: |
@@ -531,3 +559,4 @@ jobs:
           git add -f shots/*.b64 shots/index.json
           git commit -m "shots: run $GITHUB_RUN_ID"
           git push -f origin shots
+
