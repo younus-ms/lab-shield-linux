@@ -1,8 +1,9 @@
 #!/bin/sh
 # Say, on the serial console, which language this desktop session came up in.
 # It is the evidence that the answer given at boot reached the desktop.
-printf 'LABSHIELD-SESSION: language=%s lang=%s desktop=%s\n' \
+printf 'LABSHIELD-SESSION: language=%s program=%s lang=%s desktop=%s\n' \
 	"$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')" \
+	"$(cat /etc/labshield/program-language 2>/dev/null | tr -d '[:space:]')" \
 	"${LANG:-unset}" \
 	"$(basename "$(readlink -f /proc/$$/exe 2>/dev/null)" 2>/dev/null || echo xfce)" \
 	| sudo -n tee -a /dev/ttyS0 >/dev/null 2>&1 || true

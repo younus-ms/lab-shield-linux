@@ -299,15 +299,37 @@ else
 fi
 
 echo "== waiting for the program language question"
-if wait_for 'LABSHIELD-LANGUAGE-ASK program' 120; then
+if wait_for 'LABSHIELD-LANGUAGE-ASK program' 60; then
 	sleep 3
 	shot "question-program"
-	choose_language "${PROG_PICK:-ar}"
-	sleep 4
-	shot "chosen"
 else
-	echo "== the program language question never appeared"
-	shot "no-question-program"
+	# The second question does not always announce itself on the serial line -
+	# by then a getty owns ttyS0 on the faster images - but the question itself
+	# follows the first answer within a second, so the answer is sent anyway.
+	# What confirms it is the chooser's own record line, read just below.
+	echo "== the program language question did not announce itself; answering it anyway"
+	shot "question-program-unseen"
+fi
+choose_language "${PROG_PICK:-ar}"
+sleep 4
+shot "chosen"
+
+# The chooser prints one line naming both answers it wrote. That line, not the
+# keystroke, is the evidence that the two settings were set independently.
+PROOF="$OUT/$EDITION${TAG:+-$TAG}-proof.txt"
+if wait_for 'LABSHIELD-LANGUAGE: system=' 120; then
+	recorded=$(grep -h 'LABSHIELD-LANGUAGE: system=' "$LOG" | tail -1)
+	echo "== the chooser recorded: $recorded"
+	printf '%s\n' "$recorded" > "$PROOF"
+	case "$recorded" in
+		*"system=${SYS_PICK:-ar} program=${PROG_PICK:-ar}"*)
+			echo "== both answers were recorded as asked" ;;
+		*)
+			echo "LABSHIELD-PROOF-MISSING: the recorded answers are not the ones asked for" >&2 ;;
+	esac
+else
+	echo "LABSHIELD-PROOF-MISSING: the chooser never printed its record of the two answers" >&2
+	printf 'LABSHIELD-PROOF-MISSING: no record line\n' > "$PROOF"
 fi
 
 echo "== waiting for the session to start"
