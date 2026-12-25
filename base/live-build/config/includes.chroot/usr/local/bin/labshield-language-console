@@ -1,0 +1,81 @@
+#!/bin/bash
+# Ask which language to use, on the console, before the desktop starts.
+#
+# This runs from systemd before lightdm, so it needs no X, no window manager and
+# no display manager cooperation: it draws on tty1, reads one key, writes the
+# answer into /etc/default/locale and /etc/labshield/language, and lets the boot
+# continue. lightdm then logs the live user in and every program in the session
+# inherits the language through PAM, exactly as it would on an installed system.
+#
+#   labshield-language-console [--timeout SECONDS]
+#
+# With no answer within the timeout the machine keeps the language it already
+# had: a question nobody answers must never hold a class up.
+set -u
+
+TIMEOUT=25
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--timeout) TIMEOUT="$2"; shift 2 ;;
+		*) shift ;;
+	esac
+done
+
+STATE=/run/labshield
+mkdir -p "$STATE" 2>/dev/null || true
+
+default_lang() {
+	value=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
+	case "$value" in
+		en|ar) echo "$value" ;;
+		*) echo ar ;;
+	esac
+}
+DEF=$(default_lang)
+
+# Everything the person sees goes to tty1; the machine-readable answer and the
+# markers go to the serial console so a build runner can read them.
+exec 3>/dev/ttyS0 2>/dev/null || true
+printf 'LABSHIELD-LANGUAGE-ASK default=%s\n' "$DEF" >&3 2>/dev/null || true
+
+{
+	printf '\033[2J\033[H'
+	printf '\n\n'
+	printf '        Lab and Shield Linux\n'
+	printf '        =====================\n\n'
+	printf '        Choose your language - اختر لغة النظام\n\n'
+	printf '          1)  English\n\n'
+	printf '          2)  العربية\n\n'
+	printf '        Press 1 or 2.  اضغط 1 أو 2.\n'
+	printf '        (%s seconds, then %s)\n\n' "$TIMEOUT" "$DEF"
+	printf '        > '
+} > /dev/tty1 2>/dev/null || true
+
+answer=""
+IFS= read -r -s -n 1 -t "$TIMEOUT" answer < /dev/tty1 2>/dev/null || true
+
+case "$answer" in
+	1|e|E) CODE=en ;;
+	2|a|A) CODE=ar ;;
+	*) CODE="$DEF" ;;
+esac
+
+printf '\n        -> %s\n' "$CODE" > /dev/tty1 2>/dev/null || true
+
+case "$CODE" in
+	en) LANG_VALUE=en_US.UTF-8; LANGUAGE_VALUE="en_US:en" ;;
+	*)  LANG_VALUE=ar_EG.UTF-8; LANGUAGE_VALUE="ar_EG:ar:en" ;;
+esac
+
+printf 'LANG=%s\nLANGUAGE=%s\n' "$LANG_VALUE" "$LANGUAGE_VALUE" > /etc/default/locale 2>/dev/null || true
+printf '%s\n' "$CODE" > /etc/labshield/language 2>/dev/null || true
+printf '%s\n' "$CODE" > "$STATE/language" 2>/dev/null || true
+: > "$STATE/chosen" 2>/dev/null || true
+if [ -n "${HOME:-}" ]; then
+	mkdir -p "$HOME/.config/labshield" 2>/dev/null || true
+	printf '%s\n' "$CODE" > "$HOME/.config/labshield/language" 2>/dev/null || true
+fi
+
+printf 'LABSHIELD-LANGUAGE: %s lang=%s\n' "$CODE" "$LANG_VALUE" >&3 2>/dev/null || true
+sleep 2
+exit 0

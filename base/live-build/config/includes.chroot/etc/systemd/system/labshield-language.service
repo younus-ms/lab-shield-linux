@@ -1,0 +1,20 @@
+[Unit]
+Description=ask which language the session should use
+DefaultDependencies=no
+After=systemd-user-sessions.service local-fs.target
+Before=lightdm.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+ExecStart=/usr/local/bin/labshield-language-console --timeout 25
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

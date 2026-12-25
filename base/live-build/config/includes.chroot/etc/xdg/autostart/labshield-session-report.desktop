@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Lab and Shield session report
+Comment=record the session language on the serial console
+Exec=/usr/local/bin/labshield-session-report
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

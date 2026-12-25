@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DEFAULT_CONFIG = "/etc/labhub/agent.json"
 STATE_DIR = os.environ.get("LABHUB_AGENT_STATE", "/var/lib/labhub-agent")
 

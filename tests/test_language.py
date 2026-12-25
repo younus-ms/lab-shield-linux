@@ -23,8 +23,8 @@ import checks  # noqa: E402
 
 INCLUDES = os.path.join(ROOT, "base", "live-build", "config", "includes.chroot")
 CHOOSER = os.path.join(INCLUDES, "usr", "local", "bin", "labshield-language")
-SESSION = os.path.join(INCLUDES, "usr", "local", "bin", "labshield-session")
-XSESSIONS = os.path.join(INCLUDES, "usr", "share", "xsessions", "labshield.desktop")
+CONSOLE = os.path.join(INCLUDES, "usr", "local", "bin", "labshield-language-console")
+UNIT = os.path.join(INCLUDES, "etc", "systemd", "system", "labshield-language.service")
 ARABIC = re.compile(r"[\u0600-\u06FF]")
 
 
@@ -132,27 +132,31 @@ class TheLanguageQuestionIsWired(unittest.TestCase):
         self.assertIn("العربية", source)
         self.assertIn("English", source)
 
-    def test_the_session_entry_starts_the_wrapper(self):
-        with open(XSESSIONS, encoding="utf-8") as handle:
-            entry = handle.read()
-        self.assertIn("Exec=/usr/local/bin/labshield-session", entry)
+    def test_the_question_runs_before_the_display_manager(self):
+        with open(UNIT, encoding="utf-8") as handle:
+            unit = handle.read()
+        self.assertIn("ExecStart=/usr/local/bin/labshield-language-console", unit)
+        self.assertIn("Before=lightdm.service", unit)
+        self.assertIn("TTYPath=/dev/tty1", unit)
 
-    def test_the_wrapper_exports_a_locale_the_image_generates(self):
-        with open(SESSION, encoding="utf-8") as handle:
+    def test_the_question_writes_a_locale_the_image_generates(self):
+        with open(CONSOLE, encoding="utf-8") as handle:
             script = handle.read()
         self.assertIn("ar_EG.UTF-8", script)
         self.assertIn("en_US.UTF-8", script)
+        self.assertIn("/etc/default/locale", script)
         with open(os.path.join(INCLUDES, "etc", "locale.gen"), encoding="utf-8") as handle:
             locales = handle.read()
         self.assertIn("ar_EG.UTF-8 UTF-8", locales)
         self.assertIn("en_US.UTF-8 UTF-8", locales)
 
-    def test_lightdm_starts_the_language_session(self):
-        conf = os.path.join(INCLUDES, "etc", "lightdm", "lightdm.conf.d",
-                            "60-labshield-language.conf")
+    def test_lightdm_keeps_logging_the_live_user_into_xfce(self):
+        # written by the autologin hook, not shipped as a file
+        conf = os.path.join(ROOT, "base", "live-build", "config", "hooks", "normal",
+                            "0320-autologin.hook.chroot")
         with open(conf, encoding="utf-8") as handle:
             text = handle.read()
-        self.assertIn("autologin-session=labshield", text)
+        self.assertIn("autologin-session=xfce", text)
 
 
 if __name__ == "__main__":

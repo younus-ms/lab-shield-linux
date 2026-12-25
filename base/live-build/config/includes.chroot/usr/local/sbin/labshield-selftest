@@ -68,7 +68,9 @@ lang_session=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
 locale_ar=no; locale -a 2>/dev/null | grep -qi '^ar_EG' && locale_ar=yes
 locale_en=no; locale -a 2>/dev/null | grep -qi '^en_US' && locale_en=yes
 chooser=no; [ -x /usr/local/bin/labshield-language ] && chooser=yes
-session_entry=no; [ -f /usr/share/xsessions/labshield.desktop ] && session_entry=yes
+session_entry=no
+[ -f /etc/systemd/system/labshield-language.service ] && \
+	[ -e /etc/systemd/system/multi-user.target.wants/labshield-language.service ] && session_entry=yes
 whisker=no; [ -f /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libwhiskermenu.so ] && whisker=yes
 panel_config=no; [ -s /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ] && panel_config=yes
 ar_translations=$(ls /usr/share/locale/ar/LC_MESSAGES/xfce4-panel.mo \

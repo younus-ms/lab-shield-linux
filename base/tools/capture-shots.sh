@@ -279,7 +279,7 @@ fi
 shot "boot"
 
 echo "== waiting for the language question"
-if wait_for 'LABSHIELD-CHOOSER waiting' 240; then
+if wait_for 'LABSHIELD-LANGUAGE-ASK' 240; then
 	sleep 4
 	shot "question"
 	if [ -n "$LANG_PICK" ]; then
@@ -295,8 +295,8 @@ else
 fi
 
 echo "== waiting for the session to start"
-if wait_for 'LABSHIELD-SESSION language=' 180; then
-	echo "== the session reported its language: $(grep -h 'LABSHIELD-SESSION language=' "$LOG" | tail -1)"
+if wait_for 'LABSHIELD-SESSION:' 180; then
+	echo "== the session reported its language: $(grep -h 'LABSHIELD-SESSION:' "$LOG" | tail -1)"
 else
 	echo "== the session never reported a language"
 fi

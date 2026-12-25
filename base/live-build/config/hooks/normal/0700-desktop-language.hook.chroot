@@ -17,9 +17,9 @@ fi
 echo "ok: default language is $(cat /etc/labshield/language)"
 
 echo "== the chooser, the session wrapper and the language menu entry"
-for f in /usr/local/bin/labshield-language /usr/local/bin/labshield-session \
+for f in /usr/local/bin/labshield-language /usr/local/bin/labshield-language-console \
          /usr/local/bin/labshield-language-switch /usr/local/bin/labshield-open-panel \
-         /usr/local/bin/labshield-wallpaper; do
+         /usr/local/bin/labshield-wallpaper /usr/local/bin/labshield-session-report; do
 	if [ -x "$f" ]; then
 		echo "ok: $f"
 	else
@@ -28,7 +28,8 @@ for f in /usr/local/bin/labshield-language /usr/local/bin/labshield-session \
 	fi
 done
 python3 -m py_compile /usr/local/bin/labshield-language
-sh -n /usr/local/bin/labshield-session
+rm -rf /usr/local/bin/__pycache__
+bash -n /usr/local/bin/labshield-language-console
 sh -n /usr/local/bin/labshield-language-switch
 echo "ok: the chooser compiles and the session scripts parse"
 
@@ -42,18 +43,23 @@ then :; else
 	echo "WARNING: python3-gi/GTK3 missing; the chooser falls back to zenity" >&2
 fi
 
-echo "== the session entry lightdm will start"
-if [ -f /usr/share/xsessions/labshield.desktop ]; then
-	echo "ok: /usr/share/xsessions/labshield.desktop"
+echo "== the language question runs before the display manager"
+if grep -q '^ExecStart=/usr/local/bin/labshield-language-console' /etc/systemd/system/labshield-language.service; then
+	echo "ok: labshield-language.service asks before lightdm starts"
 else
-	echo "ERROR: no labshield session entry; lightdm cannot start it" >&2
+	echo "ERROR: no language question before lightdm" >&2
 	exit 1
 fi
-if grep -q '^autologin-session=labshield' /etc/lightdm/lightdm.conf.d/60-labshield-language.conf; then
-	echo "ok: the live user logs into the labshield session"
+if [ -e /etc/systemd/system/multi-user.target.wants/labshield-language.service ]; then
+	echo "ok: the language question is enabled at boot"
 else
-	echo "ERROR: lightdm still starts the plain xfce session" >&2
+	echo "ERROR: the language question is not enabled at boot" >&2
 	exit 1
+fi
+if grep -q '^autologin-session=xfce' /etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf; then
+	echo "ok: lightdm logs the live user into the stock xfce session"
+else
+	echo "WARNING: lightdm does not autologin into xfce; the desktop may not start" >&2
 fi
 for cmd in startxfce4 xfce4-session xfce4-panel xfconf-query xfdesktop thunar; do
 	if command -v "$cmd" >/dev/null 2>&1; then
