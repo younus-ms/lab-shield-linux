@@ -83,30 +83,30 @@ token or an SSH key configured for it.
 
 ## 4. How the repository is laid out
 
-```
-VERSION                         the version stamped into every ISO filename
-Makefile                        convenience targets: verify, lint, test, build-lab, build-shield, clean
-base/live-build/                the shared live-build tree (both editions)
-base/live-build/auto/config     the single file that decides the ISO's shape
-base/live-build/config/package-lists/*.list.chroot    packages shared by both editions
-base/live-build/config/hooks/normal/*.hook.chroot     chroot hooks, run in name order
-base/live-build/config/hooks/live/*.hook.live         hooks that run in the live session
-base/live-build/config/includes.chroot/               files copied straight into the image
-base/live-build/calamares/      the graphical installer's configuration
-base/tools/build.sh             the build driver (this is what you run)
-base/tools/acceptance-qemu.sh   boots an ISO and checks what the guest reports
-base/tools/capture-shots.sh     boots an ISO with a display and photographs it
-base/tools/verify-packages.py   checks every package name against the Debian archive
-editions/lab/live-build/        «معمل» overlay: its package list, edition marker, Calamares
-editions/shield/live-build/     «درع» overlay: same shape
-apps/labhub/                    the lab management server and its web page
-apps/shield_admin/              the shield control panel, its checks and its web page
-apps/audit_export/              the audit bundle exporter
-apps/arabic_tools/              Hijri date and Arabic text helpers
-tests/                          unit tests, the end to end lab test, the YAML check
-docs/                           this guide and the rest of the documentation
-.github/workflows/build.yml     the CI build, audit, boot test and screenshot run
-```
+| Path | What it is |
+| --- | --- |
+| `VERSION` | the version stamped into every ISO filename |
+| `Makefile` | convenience targets: verify, lint, test, build-lab, build-shield, clean |
+| `base/live-build/` | the shared live-build tree (both editions) |
+| `base/live-build/auto/config` | the single file that decides the ISO's shape |
+| `base/live-build/config/package-lists/*.list.chroot` | packages shared by both editions |
+| `base/live-build/config/hooks/normal/*.hook.chroot` | chroot hooks, run in name order |
+| `base/live-build/config/hooks/live/*.hook.live` | hooks that run in the live session |
+| `base/live-build/config/includes.chroot/` | files copied straight into the image |
+| `base/live-build/calamares/` | the graphical installer's configuration |
+| `base/tools/build.sh` | the build driver (this is what you run) |
+| `base/tools/acceptance-qemu.sh` | boots an ISO and checks what the guest reports |
+| `base/tools/capture-shots.sh` | boots an ISO with a display and photographs it |
+| `base/tools/verify-packages.py` | checks every package name against the Debian archive |
+| `editions/lab/live-build/` | «معمل» overlay: its package list, edition marker, Calamares |
+| `editions/shield/live-build/` | «درع» overlay: same shape |
+| `apps/labhub/` | the lab management server and its web page |
+| `apps/shield_admin/` | the shield control panel, its checks and its web page |
+| `apps/audit_export/` | the audit bundle exporter |
+| `apps/arabic_tools/` | Hijri date and Arabic text helpers |
+| `tests/` | unit tests, the end to end lab test, the YAML check |
+| `docs/` | this guide and the rest of the documentation |
+| `.github/workflows/build.yml` | the CI build, audit, boot test and screenshot run |
 
 The build never writes into the repository except `build/` (scratch, cache) and
 `dist/` (outputs). `make clean` removes both.

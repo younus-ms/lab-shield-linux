@@ -81,30 +81,30 @@ cd lab-shield-linux
 
 ## 4. خريطة المستودع
 
-```
-VERSION                         الإصدار الذي يُطبع في اسم كل ISO
-Makefile                        أوامر سريعة: verify, lint, test, build-lab, build-shield, clean
-base/live-build/                شجرة live-build المشتركة بين النسختين
-base/live-build/auto/config     الملف الوحيد الذي يحدّد شكل الـISO
-base/live-build/config/package-lists/*.list.chroot   حزم مشتركة بين النسختين
-base/live-build/config/hooks/normal/*.hook.chroot    خطافات الـchroot، تُنفَّذ بترتيب الاسم
-base/live-build/config/hooks/live/*.hook.live        خطافات تعمل في الجلسة الحية
-base/live-build/config/includes.chroot/              ملفات تُنسخ كما هي إلى الصورة
-base/live-build/calamares/      إعداد المثبّت الرسومي
-base/tools/build.sh             سكربت البناء، وهو ما تشغّله
-base/tools/acceptance-qemu.sh   يقلع الـISO ويفحص ما يصرّح به الضيف
-base/tools/capture-shots.sh     يقلع الـISO بشاشة ويصوّرها
-base/tools/verify-packages.py   يتأكد من كل اسم حزمة في أرشيف ديبيان
-editions/lab/live-build/        طبقة «معمل»: قائمة حزمها وعلامتها وإعداد مثبّتها
-editions/shield/live-build/     طبقة «درع» بالشكل نفسه
-apps/labhub/                    خادم إدارة المعمل وصفحته
-apps/shield_admin/              لوحة ضوابط «درع» وفحوصها وصفحتها
-apps/audit_export/              مصدّر حزم سجلات التدقيق
-apps/arabic_tools/              أدوات التاريخ الهجري والنص العربي
-tests/                          اختبارات الوحدة، واختبار «معمل» الكامل، وفحص YAML
-docs/                           هذا الدليل وبقية التوثيق
-.github/workflows/build.yml     البناء الآلي: بناء، فحص، إقلاع، تصوير
-```
+| المسار | ما هو |
+| --- | --- |
+| `VERSION` | الإصدار الذي يُطبع في اسم كل ISO |
+| `Makefile` | أوامر سريعة: verify, lint, test, build-lab, build-shield, clean |
+| `base/live-build/` | شجرة live-build المشتركة بين النسختين |
+| `base/live-build/auto/config` | الملف الوحيد الذي يحدّد شكل الـISO |
+| `base/live-build/config/package-lists/*.list.chroot` | حزم مشتركة بين النسختين |
+| `base/live-build/config/hooks/normal/*.hook.chroot` | خطافات الـchroot، تُنفَّذ بترتيب الاسم |
+| `base/live-build/config/hooks/live/*.hook.live` | خطافات تعمل في الجلسة الحية |
+| `base/live-build/config/includes.chroot/` | ملفات تُنسخ كما هي إلى الصورة |
+| `base/live-build/calamares/` | إعداد المثبّت الرسومي |
+| `base/tools/build.sh` | سكربت البناء، وهو ما تشغّله |
+| `base/tools/acceptance-qemu.sh` | يقلع الـISO ويفحص ما يصرّح به الضيف |
+| `base/tools/capture-shots.sh` | يقلع الـISO بشاشة ويصوّرها |
+| `base/tools/verify-packages.py` | يتأكد من كل اسم حزمة في أرشيف ديبيان |
+| `editions/lab/live-build/` | طبقة «معمل»: قائمة حزمها وعلامتها وإعداد مثبّتها |
+| `editions/shield/live-build/` | طبقة «درع» بالشكل نفسه |
+| `apps/labhub/` | خادم إدارة المعمل وصفحته |
+| `apps/shield_admin/` | لوحة ضوابط «درع» وفحوصها وصفحتها |
+| `apps/audit_export/` | مصدّر حزم سجلات التدقيق |
+| `apps/arabic_tools/` | أدوات التاريخ الهجري والنص العربي |
+| `tests/` | اختبارات الوحدة، واختبار «معمل» الكامل، وفحص YAML |
+| `docs/` | هذا الدليل وبقية التوثيق |
+| `.github/workflows/build.yml` | البناء الآلي: بناء، فحص، إقلاع، تصوير |
 
 البناء لا يكتب داخل المستودع إلا في `build/` (مؤقت وكاش) و`dist/` (المخرجات).
 `make clean` يحذفهما.
