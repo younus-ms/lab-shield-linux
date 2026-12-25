@@ -62,39 +62,44 @@ editions/shield/live-build/ طبقة «درع»
 
 ## اللغة وسطح المكتب
 
-السؤال عن اللغة يأتي قبل الجلسة، لا بداخلها. الجلسة التي يبدأها lightdm ليست
-`xfce` مباشرة بل `labshield` (`/usr/share/xsessions/labshield.desktop`)، و`Exec`
-فيها هو `/usr/local/bin/labshield-session`:
+السؤال عن اللغة يأتي قبل مدير العرض، لا بعده. وحدة `labshield-language.service`
+تعمل قبل `lightdm` على الطرفية الأولى، ترسم شاشة فيها:
 
-1. يقرأ اللغة المحفوظة في `/etc/labshield/language` (الافتراضي `ar`).
-2. إن لم يكن قد اختيرت في هذا الإقلاع، يعرض `/usr/local/bin/labshield-language`:
-   نافذة GTK فيها الزرّان معاً، كل لغة مكتوبة بحروفها. النافذة تأخذ قبض لوحة
-   المفاتيح لأنها أول نافذة على الشاشة ولا مدير نوافذ بعد.
-3. يصدّر `LANG` و`LANGUAGE` و`LC_ALL`، ثم يشغّل `startxfce4` كما هو. لا صدفة
-   مخصّصة ولا مدير نوافذ مكتوب لهذا الغرض.
-4. يكتب السطر `LABSHIELD-SESSION: language=…` على المنفذ التسلسلي، وهو الدليل
-   الذي يقرأه البناء على أن الجلسة قامت فعلاً بهذه اللغة.
+```
+1)  English
+2)  العربية
+```
 
-الجواب يُحفظ في `/run/labshield/language` (هذا الإقلاع) وفي
-`/etc/labshield/language` (يبقى على جهاز مثبّت). وتغييره لاحقاً من قائمة
-التطبيقات («اللغة») يعيد تشغيل الجلسة، فلا حاجة إلى إعادة بناء.
+وتقرأ مفتاحاً واحداً بمهلة 25 ثانية، ثم تكتب `LANG` و`LANGUAGE` في
+`/etc/default/locale` والجواب في `/etc/labshield/language`. بعدها يقلع
+lightdm كما كان ويكتب الدخول التلقائي للمستخدم `lab` في جلسة إكسفس القياسية،
+فيرث كل برنامج في الجلسة اللغة عبر PAM: اللوحة، القوائم، الحوارات، مدير
+الملفات، المتصفح، وصفحة اللوحة الخاصة بالنسخة.
 
-سطح المكتب نفسه إكسفس كما هو، مع تخطيط لوحة واحد يُولَّد في الخطاف `0700`:
-قائمة تطبيقات قابلة للبحث (whisker)، مشغّلات سريعة، قائمة نوافذ، منطقة إشعارات،
-ساعة. أزرار النافذة على اليمين، والسمة والأيقونات Adwaita. العربية تُقلب
-اللوحة تلقائياً إلى RTL، فلا يوجد تخطيط ثانٍ يُصان.
+لماذا على الطرفية وليس في نافذة؟ لأن أول محاولة استعملت جلسة مخصّصة في
+`/usr/share/xsessions` تفتح نافذة GTK قبل الجلسة. في الإقلاع الحقيقي شغّل
+lightdm جلسته الترحيبية بدل الجلسة المخصّصة، فبقيت النافذة خلف شاشة الدخول
+ولم يرها أحد. السؤال قبل مدير العرض لا يعتمد على تعاون أحد.
+
+تغيير اللغة لاحقاً من قائمة التطبيقات ← «اللغة» يستعمل نافذة GTK (هنا توجد
+جلسة كاملة)، يكتب نفس الملفين، ويعيد تشغيل الجلسة. لا إعادة بناء.
+
+سطح المكتب نفسه إكسفس كما هو، مع تخطيط لوحة واحد يولّده الخطاف `0700`: قائمة
+تطبيقات قابلة للبحث (whisker)، مشغّلات سريعة، قائمة نوافذ، منطقة إشعارات،
+ساعة، وأزرار النافذة على اليمين، بسمة وأيقونات Adwaita. العربية تُقلب اللوحة
+تلقائياً إلى RTL، فلا يوجد تخطيط ثانٍ يُصان.
 
 صفحتا اللوحتين (`labhub` و`shield-admin`) تحملان كل نصّهما بالعربية
 والإنجليزية، ومنه ما وجده الفحص نفسه (`detail_ar` في `checks.py`). الخادم
 يحقن لغة الجلسة في الصفحة (`__LABSHIELD_LANG__`)، وللمستخدم مفتاح لغة في رأس
 الصفحة. `tests/test_language.py` يفشل إذا بقي نص بلا ترجمة.
 
-The language question comes before the session, not inside it. lightdm starts
-the `labshield` session entry, which asks English or Arabic, exports the
-locale, and then runs the ordinary `startxfce4`. The desktop is stock XFCE with
-one generated panel layout; Arabic mirrors it to RTL. Both panel pages carry
-every string in both languages, and the test suite fails on a missing
-translation rather than letting a half-translated screen ship.
+The language question runs before the display manager, not inside it: a oneshot
+unit draws English/Arabic on tty1, reads one key, and writes the locale into
+/etc/default/locale. lightdm then autologs the live user into the stock XFCE
+session and PAM hands the language to everything in it. A custom xsessions entry
+was tried first and lightdm answered it with its greeter, so the question was
+invisible; asking before lightdm depends on nobody's cooperation.
 
 ## ما يفعله التطبيق وماذا لا يفعل
 

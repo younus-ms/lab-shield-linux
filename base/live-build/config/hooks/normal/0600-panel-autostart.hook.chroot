@@ -10,18 +10,6 @@ set -e
 # opening a first-run page or asking to import data on a machine that has just
 # booted, which on a live medium is noise a trainee should not have to dismiss.
 mkdir -p /etc/firefox-esr
-cat > /etc/firefox-esr/policies.json <<'EOF'
-{
-  "policies": {
-    "OverrideFirstRunPage": "",
-    "OverridePostUpdatePage": "",
-    "DontCheckDefaultBrowser": true,
-    "DisplayBookmarksToolbar": false,
-    "NoDefaultBookmarks": true
-  }
-}
-EOF
-
 # Which panel this edition serves. The shield panel is installed by the shield
 # hook, which runs before this one.
 if [ -f /usr/lib/shield/shield_admin.py ]; then
@@ -32,6 +20,23 @@ else
 	LABEL="مدير المعمل"
 fi
 
+cat > /etc/firefox-esr/policies.json <<EOF
+{
+  "policies": {
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "DontCheckDefaultBrowser": true,
+    "DisplayBookmarksToolbar": false,
+    "NoDefaultBookmarks": true,
+    "Homepage": {"URL": "$URL", "StartPage": "homepage"},
+    "Preferences": {
+      "datareporting.policy.dataSubmissionPolicyBypassNotification": {"Value": true, "Status": "default"},
+      "browser.aboutwelcome.enabled": {"Value": false, "Status": "default"}
+    }
+  }
+}
+EOF
+
 mkdir -p /etc/xdg/autostart
 cat > /etc/xdg/autostart/labshield-panel.desktop <<EOF
 [Desktop Entry]
@@ -39,10 +44,10 @@ Type=Application
 Name=$LABEL
 Comment=opens with the live session so the panel is one window away
 Exec=firefox-esr --new-window $URL
+X-GNOME-Autostart-Delay=14
 Terminal=false
 StartupNotify=false
 X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Delay=10
 EOF
 chmod 0644 /etc/xdg/autostart/labshield-panel.desktop
 
