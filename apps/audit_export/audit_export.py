@@ -29,7 +29,7 @@ import subprocess
 import sys
 import zipfile
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 DEFAULT_LOG = "/var/log/audit/audit.log"
 RECORD_RE = re.compile(r"^type=(\S+)\s+msg=audit\((\d+\.\d+):(\d+)\):\s*(.*)$")
 FIELD_RE = re.compile(r"(\w+)=(\"[^\"]*\"|'[^']*'|\S+)")

@@ -33,7 +33,7 @@ import urllib.request
 from collections import deque
 
 DEFAULT_MIRROR = "http://deb.debian.org/debian"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def fetch(url, dest=None, timeout=60):

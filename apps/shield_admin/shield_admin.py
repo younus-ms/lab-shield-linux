@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import checks  # noqa: E402
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 # An admin session lasts a working day; the password is not kept anywhere.
 SESSION_SECONDS = 8 * 60 * 60
 AUDIT_LOG = "/var/log/audit/audit.log"
