@@ -15,12 +15,19 @@ set -u
 STATE=/run/labshield
 mkdir -p "$STATE" 2>/dev/null || true
 
+# Where the last answer is kept for this user. The session runs as an ordinary
+# user, so /etc is not writable from here; the home directory is, and that is
+# what makes an installed machine remember the choice between boots.
+USER_FILE="${HOME:-/home/lab}/.config/labshield/language"
+
 default_lang() {
-	value=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]')
-	case "$value" in
-		en|ar) echo "$value" ;;
-		*) echo ar ;;
-	esac
+	for candidate in "$USER_FILE" /etc/labshield/language; do
+		value=$(cat "$candidate" 2>/dev/null | tr -d '[:space:]')
+		case "$value" in
+			en|ar) echo "$value"; return 0 ;;
+		esac
+	done
+	echo ar
 }
 
 DEF=$(default_lang)
@@ -44,7 +51,8 @@ fi
 
 echo "$CODE" > "$STATE/language" 2>/dev/null || true
 : > "$STATE/chosen" 2>/dev/null || true
-echo "$CODE" > /etc/labshield/language 2>/dev/null || true
+mkdir -p "$(dirname "$USER_FILE")" 2>/dev/null || true
+echo "$CODE" > "$USER_FILE" 2>/dev/null || true
 
 case "$CODE" in
 	en)

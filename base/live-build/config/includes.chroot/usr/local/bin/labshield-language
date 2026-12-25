@@ -30,8 +30,6 @@ TEXT = {
         "hint": "Click a language, or press 1 or 2.",
         "en": "English",
         "ar": "العربية",
-        "en_sub": "English",
-        "ar_sub": "Arabic",
     },
     "ar": {
         "title": "اختر لغة النظام",
@@ -39,8 +37,6 @@ TEXT = {
         "hint": "اضغط على اللغة، أو اضغط 1 أو 2.",
         "en": "English",
         "ar": "العربية",
-        "en_sub": "الإنجليزية",
-        "ar_sub": "العربية",
     },
 }
 
@@ -114,18 +110,15 @@ def choose_with_gtk(default):
         Gtk.main_quit()
         return True
 
-    def make(code, label, sublabel):
+    def make(code, label):
+        # One label per button, in that language's own script. A second line
+        # underneath only repeated the name in the other language, which reads
+        # as a mistake rather than as help.
         button = Gtk.Button()
         button.set_size_request(280, 150)
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        inner.set_valign(Gtk.Align.CENTER)
         big = Gtk.Label()
         big.set_markup('<span size="22000" weight="bold">%s</span>' % label)
-        small = Gtk.Label()
-        small.set_markup('<span size="11000">%s</span>' % sublabel)
-        inner.pack_start(big, False, False, 0)
-        inner.pack_start(small, False, False, 0)
-        button.add(inner)
+        button.add(big)
 
         def activate(*_args):
             chosen["value"] = code
@@ -136,8 +129,8 @@ def choose_with_gtk(default):
         buttons.pack_start(button, True, True, 0)
         return button
 
-    english = make("en", text["en"], text["en_sub"])
-    arabic = make("ar", text["ar"], text["ar_sub"])
+    english = make("en", text["en"])
+    arabic = make("ar", text["ar"])
 
     hint = Gtk.Label(label=text["hint"])
     hint.get_style_context().add_class("dim-label")

@@ -8,7 +8,9 @@
 # immediate and does not ask for a password.
 set -u
 
+USER_FILE="${HOME:-/home/lab}/.config/labshield/language"
 CUR=$(cat /run/labshield/language 2>/dev/null | tr -d '[:space:]')
+case "$CUR" in en|ar) ;; *) CUR=$(cat "$USER_FILE" 2>/dev/null | tr -d '[:space:]') ;; esac
 case "$CUR" in en|ar) ;; *) CUR=$(cat /etc/labshield/language 2>/dev/null | tr -d '[:space:]') ;; esac
 case "$CUR" in en|ar) ;; *) CUR=ar ;; esac
 
@@ -19,7 +21,8 @@ case "$NEW" in en|ar) ;; *) exit 0 ;; esac
 mkdir -p /run/labshield 2>/dev/null || true
 echo "$NEW" > /run/labshield/language
 : > /run/labshield/chosen
-echo "$NEW" > /etc/labshield/language 2>/dev/null || true
+mkdir -p "$(dirname "$USER_FILE")" 2>/dev/null || true
+echo "$NEW" > "$USER_FILE" 2>/dev/null || true
 
 if [ "$NEW" = "en" ]; then
 	MSG="The session will restart in English."
