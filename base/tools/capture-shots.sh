@@ -193,6 +193,9 @@ while [ "$waited" -lt "$TIMEOUT" ]; do
 		15|20|30|45|60) mon "sendkey ret" ;;
 		90|120|150|180|210|240|270|300|330|360|390) shot "t${waited}" ;;
 		250) [ "$EDITION" = "shield" ] && shield_login ;;
+		# Try again later: the first attempt lands while the browser may still be
+		# starting, and the panel asks for its password again on a refresh.
+		330) [ "$EDITION" = "shield" ] && shield_login ;;
 		# A frame that proves which edition is running: the same desktop comes
 		# from both ISOs, so the picture has to carry the marker itself. Only for
 		# the lab edition, because on shield the panel in the browser already
