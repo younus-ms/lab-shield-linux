@@ -33,6 +33,8 @@ sys.path.insert(0, HERE)
 import checks  # noqa: E402
 
 VERSION = "0.1.0"
+# An admin session lasts a working day; the password is not kept anywhere.
+SESSION_SECONDS = 8 * 60 * 60
 AUDIT_LOG = "/var/log/audit/audit.log"
 
 
@@ -121,6 +123,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        token = getattr(self, "_new_session", None)
+        if token:
+            self.send_header("Set-Cookie",
+                             "shield_session=%s; HttpOnly; SameSite=Strict; Path=/"
+                             % token)
+            self._new_session = None
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -135,6 +143,14 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return {}
 
+    def _session_ok(self):
+        cookie = self.headers.get("Cookie", "")
+        for part in cookie.split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "shield_session":
+                return self.server.sessions.get(value, 0) > time.time()
+        return False
+
     def _admin_ok(self):
         header = self.headers.get("Authorization", "")
         if not header.startswith("Basic "):
@@ -147,7 +163,15 @@ class Handler(BaseHTTPRequestHandler):
         return user == self.server.admin_user and bool(stored) and pbkdf2_check(password, stored)
 
     def _require(self):
+        if self._session_ok():
+            return True
         if self._admin_ok():
+            # A correct password buys a session, so a refresh of the page does
+            # not ask for it again. Without this the panel asks for the password
+            # on every reload, which on a real machine means retyping it all day.
+            token = secrets.token_urlsafe(24)
+            self.server.sessions[token] = time.time() + SESSION_SECONDS
+            self._new_session = token
             return True
         self._send(HTTPStatus.UNAUTHORIZED, {"error": "auth required"},
                    extra={"WWW-Authenticate": 'Basic realm="shield"'})
@@ -286,6 +310,7 @@ def main(argv=None):
     httpd = ThreadingHTTPServer((args.listen, args.port), Handler)
     httpd.settings = settings
     httpd.admin_user = args.admin_user
+    httpd.sessions = {}
     httpd.root = args.root
     print("shield-admin %s on http://%s:%d (checks read %s)" % (VERSION, args.listen, args.port, args.root))
     try:
@@ -297,3 +322,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
