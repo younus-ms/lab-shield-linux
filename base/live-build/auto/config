@@ -32,7 +32,7 @@ lb config noauto \
 	--iso-application "Lab and Shield Linux ${EDITION} ${VERSION}" \
 	--iso-volume "$(echo "$EDITION_LABEL" | tr '[:lower:]' '[:upper:]')" \
 	--iso-publisher "lab-shield-linux ${VERSION}" \
-	--bootappend-live "boot=live components quiet systemd.show_status=1 console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 locales=ar_EG.UTF-8 keyboard-layouts=ara,us utc=no labshield.edition=${EDITION}" \
+	--bootappend-live "boot=live components quiet systemd.show_status=1 console=tty0 console=ttyS0,115200n8 username=lab hostname=lab locale=ar_EG.UTF-8 locales=ar_EG.UTF-8 keyboard-layouts=us,ara keyboard-options=grp:alt_shift_toggle utc=no labshield.edition=${EDITION}" \
 	--chroot-filesystem squashfs \
 	--compression xz \
 	--initramfs live-boot \
@@ -42,5 +42,6 @@ lb config noauto \
 	--cache true \
 	--cache-stages "bootstrap rootfs" \
 	"$@"
+
 
 
