@@ -113,7 +113,19 @@ async function api(path, options){
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function refresh(){
-  const s = await api('/api/state');
+  let s;
+  try {
+    s = await api('/api/state');
+  } catch (err) {
+    // Say so instead of leaving the table reading "جارٍ الفحص..." for ever.
+    // A panel that looks like it is still checking when it has actually failed
+    // is worse than one that admits it could not read the machine.
+    for (const k of ['pass','warn','fail','unknown']) document.getElementById('k-'+k).textContent = '—';
+    document.getElementById('checks').innerHTML =
+      '<tr><td colspan="3" class="muted">تعذّر قراءة حالة الضوابط (' + esc(err.message) +
+      ') — حدّث الصفحة، وإن تكرر فافحص shield-admin في سجل النظام</td></tr>';
+    return;
+  }
   document.getElementById('k-pass').textContent = s.summary.pass||0;
   document.getElementById('k-warn').textContent = s.summary.warn||0;
   document.getElementById('k-fail').textContent = s.summary.fail||0;
@@ -162,3 +174,4 @@ setInterval(refresh, 30000);
 </script>
 </body>
 </html>
+
