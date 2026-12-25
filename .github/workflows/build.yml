@@ -168,6 +168,8 @@ jobs:
           check "the console language question is in the image" "inimg 'usr/local/bin/labshield-language-console'"
           check "the language question unit is in the image" "inimg 'etc/systemd/system/labshield-language.service'"
           check "the language question is enabled at boot" "inimg 'multi-user.target.wants/labshield-language.service'"
+          check "the program language is recorded in the image" "inimg 'etc/labshield/program-language'"
+          check "the panel pages read the program language" "unsquashfs -cat /tmp/fs.squashfs usr/lib/labhub/ui/index.html 2>/dev/null | grep -q LABSHIELD_LANG"
           check "the live user still logs into xfce" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf 2>/dev/null | grep -q 'autologin-session=xfce'"
           check "the panel layout is in the image" "inimg 'etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'"
           check "the panel carries the whisker menu" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null | grep -q whiskermenu"
@@ -316,10 +318,15 @@ jobs:
           mkdir -p shots
           # The image asks English or Arabic before the desktop starts, so the
           # same ISO is booted twice: once answering "English", once "Arabic".
-          for lang in en ar; do
-            echo "=== booting with the language question answered: $lang"
+          # Two independent answers, crossed: English system with Arabic
+          # programs, then Arabic system with English programs. Each run proves
+          # one half of the independence.
+          for pair in "en:ar" "ar:en"; do
+            sys_lang="${pair%%:*}"; prog_lang="${pair##*:}"
+            echo "=== booting with system=$sys_lang programs=$prog_lang"
             bash base/tools/capture-shots.sh --iso "$ISO" --edition ${{ matrix.edition }} \
-              --out shots --lang "$lang" --tag "$lang" --timeout 320 || true
+              --out shots --system-lang "$sys_lang" --program-lang "$prog_lang" \
+              --tag "sys-$sys_lang-prog-$prog_lang" --timeout 320 || true
           done
           python3 base/tools/frame-report.py shots || true
           echo "kept: $(ls shots/*.b64 2>/dev/null | wc -l)"
@@ -549,9 +556,11 @@ jobs:
             ISO="$(ls dist/lab-shield-$ed/*.iso 2>/dev/null | head -1)"
             echo "== $ed iso: $ISO"
             if [ -z "$ISO" ]; then echo "no ISO for $ed" >&2; continue; fi
-            for lang in en ar; do
+            for pair in "en:ar" "ar:en"; do
+              sys_lang="${pair%%:*}"; prog_lang="${pair##*:}"
               bash base/tools/capture-shots.sh --iso "$ISO" --edition "$ed" --out shots \
-                --lang "$lang" --tag "$lang" --timeout 320 || true
+                --system-lang "$sys_lang" --program-lang "$prog_lang" \
+                --tag "sys-$sys_lang-prog-$prog_lang" --timeout 320 || true
             done
           done
           ls -l shots
