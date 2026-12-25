@@ -35,7 +35,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 # Commands a teacher may send. Each entry: (command argv, human description).
 # Nothing is passed through a shell; the agent refuses anything not listed here.

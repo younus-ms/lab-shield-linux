@@ -17,7 +17,7 @@ sudo base/tools/build.sh --edition lab --out dist --acceptance
 
 | الملف | ما فيه |
 | --- | --- |
-| `lab-shield-lab-0.3.0-<تاريخ>-amd64.iso` | الصورة |
+| `lab-shield-lab-0.3.1-<تاريخ>-amd64.iso` | الصورة |
 | `....iso.sha256` | البصمة |
 | `build-lab.log` | سجل البناء الكامل |
 | `structure-lab.txt` | فحص سجل الإقلاع وsquashfs |

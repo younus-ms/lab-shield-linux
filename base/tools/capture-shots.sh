@@ -298,45 +298,34 @@ else
 	shot "no-question-system"
 fi
 
-echo "== waiting for the program language question"
-if wait_for 'LABSHIELD-LANGUAGE-ASK program' 60; then
-	sleep 3
-	shot "question-program"
-else
-	# The second question does not always announce itself on the serial line -
-	# by then a getty owns ttyS0 on the faster images - but the question itself
-	# follows the first answer within a second, so the answer is sent anyway.
-	# What confirms it is the chooser's own record line, read just below.
-	echo "== the program language question did not announce itself; answering it anyway"
-	shot "question-program-unseen"
-fi
+echo "== answering the program language question"
+# The second question follows the first answer within a second, and its own
+# marker does not always reach the serial line (by then a getty owns ttyS0 on
+# the faster images). So the answer goes out on a short fixed delay instead of
+# waiting for a marker that may never come - waiting for it let the question's
+# own 25-second window expire, and the answer landed on nothing.
+shot "question-program"
 choose_language "${PROG_PICK:-ar}"
 sleep 4
 shot "chosen"
 
-# The chooser prints one line naming both answers it wrote. That line, not the
-# keystroke, is the evidence that the two settings were set independently.
+# The session report names both settings the guest actually came up with. That
+# line, not the keystroke, is the evidence that the two settings are separate.
 PROOF="$OUT/$EDITION${TAG:+-$TAG}-proof.txt"
-if wait_for 'LABSHIELD-LANGUAGE: system=' 120; then
-	recorded=$(grep -h 'LABSHIELD-LANGUAGE: system=' "$LOG" | tail -1)
-	echo "== the chooser recorded: $recorded"
-	printf '%s\n' "$recorded" > "$PROOF"
-	case "$recorded" in
-		*"system=${SYS_PICK:-ar} program=${PROG_PICK:-ar}"*)
-			echo "== both answers were recorded as asked" ;;
-		*)
-			echo "LABSHIELD-PROOF-MISSING: the recorded answers are not the ones asked for" >&2 ;;
-	esac
-else
-	echo "LABSHIELD-PROOF-MISSING: the chooser never printed its record of the two answers" >&2
-	printf 'LABSHIELD-PROOF-MISSING: no record line\n' > "$PROOF"
-fi
-
 echo "== waiting for the session to start"
 if wait_for 'LABSHIELD-SESSION:' 180; then
-	echo "== the session reported its language: $(grep -h 'LABSHIELD-SESSION:' "$LOG" | tail -1)"
+	session=$(grep -h 'LABSHIELD-SESSION:' "$LOG" | tail -1)
+	echo "== the session reported its language: $session"
+	printf '%s\n' "$session" > "$PROOF"
+	case "$session" in
+		*"language=${SYS_PICK:-ar} program=${PROG_PICK:-ar} "*)
+			echo "== both settings reached the session as asked" ;;
+		*)
+			echo "LABSHIELD-PROOF-MISSING: the session did not come up with the settings asked for" >&2 ;;
+	esac
 else
-	echo "== the session never reported a language"
+	echo "LABSHIELD-PROOF-MISSING: the session never reported its language" >&2
+	printf 'LABSHIELD-PROOF-MISSING: no session line\n' > "$PROOF"
 fi
 
 # The session bus, the panel and the browser need a moment to paint.
