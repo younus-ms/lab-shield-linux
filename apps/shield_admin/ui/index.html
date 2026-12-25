@@ -57,6 +57,17 @@
   <span class="chip" id="sys">…</span>
 </header>
 <main>
+  <section id="loginbox" style="display:none">
+    <h2>دخول المدير</h2>
+    <div class="row">
+      <input id="loginuser" placeholder="اسم المستخدم" autocomplete="username" autofocus>
+      <input id="loginpass" type="password" placeholder="كلمة السر" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter'){submitLogin()}">
+      <button class="primary" onclick="submitLogin()">دخول</button>
+    </div>
+    <div class="muted" id="loginmsg">كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.</div>
+  </section>
+
   <section>
     <h2>حالة الضوابط</h2>
     <div class="kpis">
@@ -111,12 +122,31 @@ async function api(path, options){
   if(!res.ok) throw new Error(res.status);
   return res.json();
 }
+function showLogin(){
+  document.getElementById('loginbox').style.display = '';
+  document.getElementById('loginmsg').textContent = 'كلمة السر تُولَّد عند أول إقلاع وتُطبع في سجل النظام.';
+  const u = document.getElementById('loginuser');
+  if (u) u.focus();
+}
+async function submitLogin(){
+  const msg = document.getElementById('loginmsg');
+  msg.textContent = 'جارٍ التحقق…';
+  const res = await fetch('/api/login', {method:'POST', credentials:'same-origin',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({user: document.getElementById('loginuser').value,
+                          password: document.getElementById('loginpass').value})});
+  if (!res.ok) { msg.textContent = 'اسم المستخدم أو كلمة السر غير صحيحة'; return; }
+  document.getElementById('loginbox').style.display = 'none';
+  document.getElementById('loginpass').value = '';
+  await refresh();
+}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function refresh(){
   let s;
   try {
     s = await api('/api/state');
   } catch (err) {
+    if (String(err.message) === '401') { showLogin(); return; }
     // Say so instead of leaving the table reading "جارٍ الفحص..." for ever.
     // A panel that looks like it is still checking when it has actually failed
     // is worse than one that admits it could not read the machine.
