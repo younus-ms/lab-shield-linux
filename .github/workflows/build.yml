@@ -165,9 +165,10 @@ jobs:
           # ships the dialog but not the translations, or the session entry but
           # not lightdm pointing at it, is a broken build, so these are gates.
           check "the language chooser is in the image" "inimg 'usr/local/bin/labshield-language'"
-          check "the session wrapper is in the image" "inimg 'usr/local/bin/labshield-session'"
-          check "the language session entry is in the image" "inimg 'usr/share/xsessions/labshield.desktop'"
-          check "lightdm starts the language session" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/60-labshield-language.conf 2>/dev/null | grep -q 'autologin-session=labshield'"
+          check "the console language question is in the image" "inimg 'usr/local/bin/labshield-language-console'"
+          check "the language question unit is in the image" "inimg 'etc/systemd/system/labshield-language.service'"
+          check "the language question is enabled at boot" "inimg 'multi-user.target.wants/labshield-language.service'"
+          check "the live user still logs into xfce" "unsquashfs -cat /tmp/fs.squashfs etc/lightdm/lightdm.conf.d/50-labshield-autologin.conf 2>/dev/null | grep -q 'autologin-session=xfce'"
           check "the panel layout is in the image" "inimg 'etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'"
           check "the panel carries the whisker menu" "unsquashfs -cat /tmp/fs.squashfs etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml 2>/dev/null | grep -q whiskermenu"
           check "the whisker menu plugin is installed" "inimg 'xfce4/panel/plugins/libwhiskermenu.so'"
@@ -329,12 +330,12 @@ jobs:
             echo ""
             echo "which language each session came up in:"
             echo '```'
-            grep -h 'LABSHIELD-SESSION' shots/*-serial.log 2>/dev/null || echo "no session line"
+            grep -hE 'LABSHIELD-(SESSION|CHOOSER)' shots/*-serial.log 2>/dev/null | tail -12 || echo "no session line"
             echo '```'
             echo ""
             echo "what the guest said about its display:"
             echo '```'
-            grep -inE 'lightdm|xfce|Xorg|labshield:' shots/${{ matrix.edition }}-serial.log 2>/dev/null | tail -30 || echo "nothing"
+            grep -inE 'lightdm|xfce|Xorg|labshield' shots/*-serial.log 2>/dev/null | tail -40 || echo "nothing"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
