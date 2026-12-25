@@ -158,8 +158,10 @@ shield_login() {
 		return 1
 	fi
 	echo "== typing the generated admin password into the panel"
-	mon "sendkey alt-tab"
-	sleep 2
+	# The panel now carries its own login form instead of asking through the
+	# browser's credential dialog: the username field has autofocus, so the
+	# keystrokes land in the page. No window switch - alt-tab here used to move
+	# focus to the terminal and the password went nowhere.
 	send_text "admin"
 	mon "sendkey tab"
 	send_text "$pass"
@@ -221,3 +223,4 @@ ls -l "$OUT/$EDITION${TAG:+-$TAG}"-t*.ppm 2>/dev/null || echo "   none"
 echo "== what the guest said about the display (${EDITION}${TAG:+ $TAG}):"
 grep -inE 'lightdm|xfce|Xorg|\(EE\)|\(WW\)|greeter|display-manager|drm|fb0|modeset' "$LOG" 2>/dev/null | tail -40 || echo "   nothing in the serial log mentions the display"
 exit 0
+
