@@ -76,8 +76,8 @@ git clone https://github.com/younus-ms/lab-shield-linux.git
 cd lab-shield-linux
 ```
 
-The repository is private. You need a GitHub account with read access and a
-token or an SSH key configured for it.
+The repository is public, so the clone above needs no account. To push changes you
+need write access to it and a token or an SSH key configured for that account.
 
 ---
 
