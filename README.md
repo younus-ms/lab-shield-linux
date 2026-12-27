@@ -60,9 +60,11 @@ the image.
 git clone https://github.com/younus-ms/lab-shield-linux.git
 cd lab-shield-linux
 
-./run.sh demo     # لوحتا «معمل» و«درع» محلياً / both panels, local
-./run.sh test     # كل الاختبارات المحلية / the whole local test suite
+bash run.sh demo   # لوحتا «معمل» و«درع» محلياً / both panels, local
+bash run.sh test   # كل الاختبارات المحلية / the whole local test suite
 ```
+
+(`run.sh` يعمل بـ`bash run.sh`، أو بـ`./run.sh` بعد `chmod +x run.sh` مرة واحدة.)
 
 `run.sh demo` يفتح «معمل» على <http://127.0.0.1:8099> و«درع» على
 <http://127.0.0.1:8100>، والمستخدم `admin`، وكلمة السر تُطبع في الطرفية عند
@@ -73,7 +75,7 @@ cd lab-shield-linux
 `admin`, with the password printed in the terminal. Data lives in
 `/tmp/labshield-demo`. Nothing listens outside `127.0.0.1`.
 
-`./run.sh test` runs what the CI runs before a build: `make lint`, the 37 unit
+`bash run.sh test` runs what the CI runs before a build: `make lint`, the 37 unit
 tests, the YAML check and the real end-to-end lab test.
 
 ## بناء الصورة / Build the ISO
