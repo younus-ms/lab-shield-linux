@@ -1,8 +1,9 @@
 # HANDOVER — Lab («معمل») and Shield («درع») Linux editions
 
-Written 24 Dec 2026, 12:10 EET, by the task agent that built this. You are taking over a
-project that is part-built and has one real product defect. Read this whole file before you
-run anything.
+Written 24 Dec 2026, 12:10 EET, while the project was at version 0.1.0. Read this whole file
+before you run anything. It is the engineering history, not the current status: the defects in
+§6 were closed on 25 Dec, and `docs/VERIFICATION.md` is the ledger that says what is proven now.
+Where the two disagree, `docs/VERIFICATION.md` is right.
 
 ---
 
@@ -16,7 +17,7 @@ base:
 - **«درع» (Shield, edition name `shield`)** — a PDPL readiness workstation. Disk encryption
   by default, no telemetry, local accounts, exportable audit logs, Arabic admin panel.
 
-Hard rules from the user, do not break them:
+Hard rules from the owner of the project, do not break them:
 
 - Never say an edition is "compliant" or "certified". Say "supports PDPL controls" or
   "PDPL readiness workstation". The appendix has a two-column table separating the controls
@@ -25,19 +26,16 @@ Hard rules from the user, do not break them:
 - Arabic first, English available.
 - Everything shipped must say what was tested and on what. Never claim hardware support or
   security properties that were not measured.
-- The user's rule for the repo: source and scripts in the tree, **never the ISO**. The ISO is
+- The owner's rule for the repo: source and scripts in the tree, **never the ISO**. The ISO is
   a build artifact only.
 
 ## 2. Where everything lives
 
-- Repo: <https://github.com/younus-ms/lab-shield-linux> (private, one branch `main`).
-  Only one workflow file exists: `.github/workflows/build.yml`.
-- Local working copy used by the previous agent: `/workspace/lab-shield-linux`
-  (a git repo whose single local commit is the original import; every change after that was
-  pushed to GitHub through the web editor, so `git status` locally shows them as modified).
-- Zip of that working copy, uploaded 24 Dec 2026:
-  **https://drive.google.com/file/d/1Ymv1pyIF7Ag7fLVOXQebfUvZyCk5tHzg/view** (Google Drive folder
-  `1_bsNV5XvTD_BRY1LyLKOszsoYWiMVctq`).
+- Repo: <https://github.com/younus-ms/lab-shield-linux> (public, one branch `main`).
+  Two workflow files: `.github/workflows/build.yml` (build, audit, boot, release) and
+  `.github/workflows/shots.yml` (photograph an ISO a build run already produced).
+- The repository is the only copy that matters. `git clone` and work in your own checkout;
+  there is no working copy kept elsewhere.
 
 Tree layout (only the parts that matter):
 
@@ -149,17 +147,21 @@ Proven, from a real QEMU boot of a real build:
   tamper detection, a real offline mirror built and used by `apt-get update/download`,
   Calamares YAML parses.
 
-Not proven, do not claim it:
+Still not proven as of 0.1.0, and still true unless `docs/VERIFICATION.md` says otherwise:
 
-- The in-guest self-test never printed its line (see §6.1). There is no machine-readable
-  acceptance JSON from a boot yet.
 - The installer has never completed an install. No unattended install is automated.
 - The offline mirror has never been produced in CI, only locally.
 - UEFI boot is not in the image at all (BIOS/isolinux only).
-- The Shield edition has never been built.
 - No real hardware has ever been touched.
 
-## 6. The two open problems and the agreed next steps
+Closed since (25 Dec, both editions): the in-guest self-test prints its JSON line, the guest
+runs systemd, and the Shield edition is built and boots. See `docs/VERIFICATION.md` §2.
+
+## 6. The two problems of 0.1.0 and how they were closed
+
+Status: both are closed in 0.3.1. The guest self-test prints its line for both editions and
+`init` is systemd inside the guest (`docs/VERIFICATION.md` §2). What follows is the reasoning
+that got there, kept because it explains the code in `build.sh` and the acceptance script.
 
 ### 6.1 In-guest self-test does not fire — decided: stop chasing it
 
@@ -170,7 +172,7 @@ verifies that from the squashfs — and it should write
 `LABSHIELD-SELFTEST-START` / `LABSHIELD-SELFTEST-INIT` markers, so the trigger, not the script,
 is the problem.
 
-**The user's decision (24 Dec, 12:07 EET): stop spending time on this.** Replace the single
+**The owner's decision (24 Dec, 12:07 EET): stop spending time on this.** Replace the single
 in-guest acceptance with a two-part one and say exactly what each part proves:
 
 1. **Boot evidence from the guest** — the QEMU serial log must show the live system reaching
@@ -221,32 +223,31 @@ Run pages: `https://github.com/younus-ms/lab-shield-linux/actions/runs/<id>`.
 
 ## 8. Things that will bite you
 
-- **Editing the repo.** The `tools github` integration can only read, comment and open issues.
-  Everything else goes through the cloud browser on github.com: edit a file at
-  `https://github.com/younus-ms/lab-shield-linux/edit/main/<path>` (fill the "file contents"
-  textbox, then "Commit changes…"), and create a new file at
-  `https://github.com/younus-ms/lab-shield-linux/new/main?filename=<path>`. Workflow files
-  cannot be pushed by a token from inside Actions — use the web editor.
+- **Editing the repo.** `git clone`, commit and push as usual; the repository is public now.
+  Files under `.github/workflows/` are the one exception: a push made with a token that lacks
+  the `workflow` scope is refused, and a push made from inside a workflow run is refused too.
+  Edit those two files in the GitHub web editor, or push with a token that carries the
+  `workflow` scope.
 - **Reading CI logs.** The HTML log view often refuses to expand long steps. Put what you need
   into the job summary instead (the workflow already does this for the acceptance JSON, the
   build info, the ISO structure, the last 40 lines of the live-build log and the self-test file
   listing).
-- **Actions minutes.** The repo is private; a run costs roughly 15–50 minutes. A failing boot
+- **Actions minutes.** A run costs roughly 15–50 minutes. A failing boot
   test burns the full 45-minute cap. Make the build fail fast when the image is wrong.
 - **`set -euo pipefail` in `build.sh`.** A `grep -q` inside a pipeline can make a correct check
   look like a failure (this happened). Use a variable and a `case` instead of a pipe.
 - **The build host's `dist/` is root-owned** after `sudo build.sh`; the workflow chowns it.
 - **Arabic appendix.** `docs/APPENDIX-AR.md` (and the delivered PDF/DOCX) describes the build as
-  it was before the ISO work in §4. It must be re-read and corrected before it goes to the user
-  again: the build no longer produces a bootable image through live-build alone.
+  it was before the ISO work in §4. It must be re-read and corrected before it is handed to a
+  customer: the build no longer produces a bootable image through live-build alone.
 
-## 9. Immediate next steps, in order
+## 9. Next steps, in order
 
-1. Fix §6.2 (init scripts for our services), prove it from the guest.
-2. Implement the two-part acceptance from §6.1 in `base/tools/acceptance-qemu.sh` and the
-   workflow; get one green run for `lab`.
-3. Dispatch `edition=shield` and get it to the same state.
-4. Produce the offline mirror as a second artifact (`base/tools/mirror-build.py`).
-5. Automate an unattended install and a boot of the installed disk — that is the only way to
+Done since this was written: 1, 2, 3 and the docs in 6 (`docs/VERIFICATION.md` is the current
+ledger). Still open:
+
+1. Produce the offline mirror as a second artifact (`base/tools/mirror-build.py`).
+2. Automate an unattended install and a boot of the installed disk. That is the only way to
    claim "installs on 2 GB".
-6. Update `docs/APPENDIX-AR.md`, `docs/VERIFICATION.md` and `docs/BUILD.md` to match reality.
+3. Add UEFI boot (`grub-efi`) and test it in QEMU with OVMF.
+4. Re-read `docs/APPENDIX-AR.md` against the current build before it goes to a customer.
